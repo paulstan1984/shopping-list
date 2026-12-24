@@ -1,8 +1,16 @@
 # Shopping list: initial application plan
 
-This is a proposal, not an implemented application. The goal is a phone-first,
-shared shopping list, delivered as an Astro web app on Cloudflare, in Romanian
-(RO) and English (EN).
+This repository contains the initial application foundation and product plan
+for a phone-first shared shopping list, delivered as an Astro web app on
+Cloudflare, in Romanian (RO) and English (EN).
+
+## Development
+
+- `npm install` installs dependencies.
+- `npm run dev` starts the local development server.
+- `npm run build` creates a Cloudflare Worker build.
+- `npm run preview` previews the build locally.
+- `npm run deploy` builds and deploys the Worker.
 
 ## Scope and assumptions
 
@@ -22,8 +30,9 @@ shared shopping list, delivered as an Astro web app on Cloudflare, in Romanian
   Android wrapper.
 - The default language is Romanian (RO); English (EN) is also supported. Units
   are optional free text.
-- The MVP includes list renaming and deletion, account deletion, audit history
-  and a defined data-retention policy.
+- The MVP includes list renaming and deletion, and account deletion is a
+  soft-delete. Audit events are not recorded. No additional data-retention
+  policy is required.
 
 ## User experience
 
@@ -83,8 +92,9 @@ HttpOnly/Secure/SameSite cookies, CSRF protection for cookie-authenticated
 mutations, origin checks on WebSocket upgrades, rate limits and validated
 inputs. Use a secure password setup/reset flow, never transmit initial
 passwords in logs, and store secrets in Cloudflare's secret management. Apply
-least privilege, avoid logging list contents or credentials, and plan D1 and
-Durable Object backups, restoration tests and account/data deletion.
+least privilege and avoid logging list contents or credentials. Account
+deletion sets a deleted status and retains the account record; deleted
+accounts cannot sign in and their active sessions are invalidated.
 
 ### Data and synchronization
 
@@ -92,7 +102,7 @@ Suggested entities:
 
 | Entity | Important fields and relationships |
 | --- | --- |
-| Account | ID, role, status, locale; sub-user belongs to one primary account |
+| Account | ID, role, status, deleted timestamp, locale; sub-user belongs to one primary account |
 | Household | ID, primary owner; membership connects authorized accounts |
 | List directory | list ID, household ID, name and creation metadata |
 | List object | list ID, authorized members, name, revision, ordered items |
@@ -163,8 +173,9 @@ as free text and are not restricted to a localized list.
 - RO and EN cover all user-facing states, with RO as the default. Dragging and
   its non-drag alternative work on touch, keyboard and screen readers at phone
   sizes.
-- Lists can be renamed and deleted; accounts can be deleted; audit history and
-  data-retention behavior follow the defined policy.
+- Lists can be renamed and deleted. Account deletion marks the account deleted
+  without removing its record; deleted accounts cannot sign in and active
+  sessions are invalidated. No audit events are recorded.
 - Members can browse and edit while offline and synchronize safely on
   reconnect. Push notifications and both iOS and Android app-store releases are
   supported.
@@ -183,8 +194,8 @@ as free text and are not restricted to a localized list.
   in the initial release.
 - Romanian is the default language.
 - Units are optional free text.
-- List renaming/deletion, account deletion, audit history and data retention are
-  required for the MVP.
-- **Clarification needed before implementing audit and deletion:** define which
-  events are audited, who can view them, and the retention and deletion policy
-  for account, list, backup and audit data.
+- List renaming/deletion are required. Account deletion is a soft-delete that
+  retains the account record and prevents further sign-in; active sessions are
+  invalidated.
+- No audit events are recorded. Audit access and a separate data-retention
+  policy are out of scope.
