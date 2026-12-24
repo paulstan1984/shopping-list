@@ -20,8 +20,8 @@ shared shopping list, delivered as an Astro web app on Cloudflare, in Romanian
   and push notifications.
 - The initial release includes an iOS app and app-store release as well as the
   Android wrapper.
-- The default language is Romanian (RO); English (EN) is also supported. Unit
-  entry behavior remains to be confirmed.
+- The default language is Romanian (RO); English (EN) is also supported. Units
+  are optional free text.
 - The MVP includes list renaming and deletion, account deletion, audit history
   and a defined data-retention policy.
 
@@ -131,8 +131,8 @@ Provide complete RO and EN translations for navigation, forms, errors, empty
 states and accessibility labels. Store the chosen locale on the account,
 provide a language switcher, and use locale-aware number formatting and input
 parsing for quantities. Product names and units are user-entered and are not
-automatically translated. Romanian is the default language. Confirm how units
-are entered and localized before implementation.
+automatically translated. Romanian is the default language. Units are entered
+as free text and are not restricted to a localized list.
 
 ## Delivery milestones
 
@@ -182,9 +182,9 @@ are entered and localized before implementation.
 - Offline browsing/editing, push notifications, iOS and app-store releases are
   in the initial release.
 - Romanian is the default language.
+- Units are optional free text.
 - List renaming/deletion, account deletion, audit history and data retention are
   required for the MVP.
-- **Clarification needed before implementation:** the approved answer specifies
-  the default language but does not specify whether units should be free text or
-  chosen from a fixed localized list. The exact retention policy and audit
-  history requirements also need definition before their implementation.
+- **Clarification needed before implementing audit and deletion:** define which
+  events are audited, who can view them, and the retention and deletion policy
+  for account, list, backup and audit data.
