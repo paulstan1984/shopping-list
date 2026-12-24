@@ -1,0 +1,167 @@
+# Shopping list: initial application plan
+
+This is a proposal, not an implemented application. The goal is a phone-first,
+shared shopping list, delivered as an Astro web app on Cloudflare, in Romanian
+(RO) and English (EN).
+
+## Scope and assumptions
+
+- An administrator creates primary user accounts; there is no public signup
+  in the initial release.
+- A primary user creates and manages sub-user accounts. As a starting policy,
+  a primary user and their sub-users form a household and can access all of its
+  lists. A user or sub-user can create a list. Cross-household sharing and
+  per-list permissions are out of scope until confirmed.
+- List members can add, edit and remove products, set their quantities and
+  bought status, and reorder them. A local filter shows all products or only
+  unbought products without changing what other members see.
+- All list changes, including quantity and order, appear for connected members
+  without a refresh. Internet connectivity is required for the initial release;
+  offline editing and notifications are not part of the MVP.
+
+## User experience
+
+1. The admin creates a primary account and provides a secure activation method.
+   The primary user signs in and creates sub-users with their own credentials.
+2. A member opens the list overview, creates or selects a list, and adds a
+   product with a name, positive quantity and optional unit. Duplicate names are
+   allowed as separate items.
+3. Members update quantities, check or uncheck bought items, delete products,
+   and reorder items with a touch-friendly drag handle. Provide accessible
+   move-up/move-down controls as an alternative to dragging.
+4. A member can switch to “unbought only”. Live updates continue in either view;
+   items that become bought disappear from the filtered view immediately.
+5. Show saving, disconnected, reconnecting and error states. Do not silently
+   discard edits; explain conflicts and allow a user to retry.
+
+Design for narrow screens first: large touch targets, readable contrast, safe
+areas, keyboard-friendly forms and screen-reader labels. Keep add/check actions
+easy to reach while walking through a store. Test on mobile browsers and within
+the native wrapper, with desktop layouts as a secondary concern.
+
+## Proposed architecture
+
+- **Web:** Astro with the Cloudflare adapter and server-rendered authenticated
+  routes on Cloudflare Workers. Use a small interactive client island for the
+  list, drag-and-drop and live connection rather than making every page an SPA.
+- **Accounts and directory:** Cloudflare D1 stores account identities,
+  household relationships and a list directory. Use migrations, indexes and
+  foreign keys; keep the directory a discoverability index, not the authority
+  for list content or access.
+- **List state and real time:** one Cloudflare Durable Object per list owns its
+  membership, ordered items and monotonically increasing revision in durable
+  storage. It serializes mutations and sends committed changes to authorized
+  clients over WebSockets. The Astro/Worker API authenticates requests and
+  routes them to the appropriate object; do not expose object IDs as authority.
+- **Mobile:** follow the [sport-mentoring-app mobile wrapper](https://github.com/paulstan1984/sport-mentoring-app/tree/2faba204d10075e31e2d66f10f452389a2f938ac/mobile):
+  a Capacitor Android shell loading the hosted web app. Use HTTPS-only
+  production navigation, restrict allowed origins and external links, and
+  protect native signing credentials. Confirm store and platform requirements
+  before release. iOS and push notifications require separate decisions.
+
+### Access and security
+
+Each account has an individual identity and session. The admin can create and
+disable primary accounts; primary users can create and disable their own
+sub-users. Sub-users cannot administer accounts. Check authentication and
+household/list membership on the server for every read, mutation and WebSocket
+upgrade; never trust client-supplied roles or household IDs. Membership changes
+must reach each affected list's Durable Object before removal is reported as
+complete, and the object closes revoked members' sockets. Account disabling
+must also invalidate sessions and close their existing sockets; define and test
+failure/retry handling for partial household-wide revocation before release.
+
+Use an established authentication library compatible with Workers, secure
+HttpOnly/Secure/SameSite cookies, CSRF protection for cookie-authenticated
+mutations, origin checks on WebSocket upgrades, rate limits and validated
+inputs. Use a secure password setup/reset flow, never transmit initial
+passwords in logs, and store secrets in Cloudflare's secret management. Apply
+least privilege, avoid logging list contents or credentials, and plan D1 and
+Durable Object backups, restoration tests and account/data deletion.
+
+### Data and synchronization
+
+Suggested entities:
+
+| Entity | Important fields and relationships |
+| --- | --- |
+| Account | ID, role, status, locale; sub-user belongs to one primary account |
+| Household | ID, primary owner; membership connects authorized accounts |
+| List directory | list ID, household ID, name and creation metadata |
+| List object | list ID, authorized members, name, revision, ordered items |
+| Item | ID, name, quantity, optional unit, bought flag, position |
+
+Create a list object with its initial membership before publishing it in the
+directory; make creation and cleanup retryable if either step fails. Household
+membership changes must be propagated to all household list objects, with
+progress and retries tracked so partially completed changes are visible.
+Treat the list object as authoritative if the directory and list disagree.
+
+On opening a list, subscribe and obtain a consistent snapshot with its revision.
+Each successful mutation is validated, applied and persisted with the next
+revision before broadcasting an event containing that revision and the change.
+Use client-generated operation IDs to deduplicate retries. Apply item edits
+against an expected revision; reject stale writes with the current snapshot so
+the client can reconcile or ask the user to retry. Reorders submit the intended
+order against a revision, including when a filter is active; stale reorders
+must be retried rather than silently overwriting concurrent changes.
+
+On reconnect, missing or out-of-order events, or uncertain delivery, fetch a
+fresh authoritative snapshot and resume from its revision. Acknowledgements
+and broadcasts can arrive in either order; clients deduplicate by revision and
+operation ID. This is near-real-time while connected, not a guarantee of
+delivery during network outages. Make latency and reconnection behavior
+observable without recording product names.
+
+## Localization
+
+Provide complete RO and EN translations for navigation, forms, errors, empty
+states and accessibility labels. Store the chosen locale on the account,
+provide a language switcher, and use locale-aware number formatting and input
+parsing for quantities. Product names and units are user-entered and are not
+automatically translated. Confirm the default language.
+
+## Delivery milestones
+
+1. **Foundation:** scaffold Astro/Cloudflare, separate development and
+   production environments, migrations, deployment pipeline, localization,
+   responsive shell and accessibility baseline.
+2. **Identity and households:** admin provisioning, activation/sign-in,
+   primary/sub-user management, session lifecycle and authorization tests.
+3. **Lists:** list creation and directory, item CRUD, quantities, bought
+   filtering and accessible ordering; persist through the list object.
+4. **Collaboration:** WebSocket updates, revisions, conflict handling,
+   reconnect/resnapshot, membership revocation and operational monitoring.
+5. **Mobile and release:** Capacitor Android shell, device and network testing,
+   release signing, backup/restore rehearsal and staged deployment.
+
+## Acceptance and verification
+
+- Admin-created users can sign in; only a primary user can manage their own
+  sub-users. Other households and disabled accounts cannot read or modify lists.
+- Both primary users and sub-users can create lists and perform all item
+  operations; order persists after reload, and the unbought filter is local.
+- Two authorized devices observe additions, removals, quantity, bought and order
+  changes without refresh. Concurrent edits do not silently overwrite each
+  other; reconnecting after missed events restores the authoritative state.
+- Revoking access closes active connections and prevents later reads and writes,
+  including after retries or partial failures.
+- RO and EN cover all user-facing states. Dragging and its non-drag alternative
+  work on touch, keyboard and screen readers at phone sizes.
+- Add unit tests for validation, permissions, ordering and translations;
+  integration tests for persistence, concurrency, reconnect and revocation;
+  and end-to-end tests across two browser sessions. Exercise real mobile devices
+  and the Android wrapper, including poor connectivity and session expiry.
+
+## Questions to confirm
+
+1. Should every sub-user see every household list, or are per-list sharing and
+   different permissions required? Can lists be shared across households?
+2. How should accounts be activated and passwords recovered: email invitations,
+   another channel, or administrator-managed credentials?
+3. Are offline browsing/editing, push notifications, iOS or app-store release
+   required in the first version?
+4. Which language is the default, and should units be free text or selected from
+   a fixed localized list?
+5. Are list renaming/deletion, account deletion, audit history or data retention
+   policies required for the MVP?
