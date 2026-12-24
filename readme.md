@@ -11,18 +11,25 @@ shared shopping list, delivered as an Astro web app on Cloudflare, in Romanian
 - A primary user creates and manages sub-user accounts. As a starting policy,
   a primary user and their sub-users form a household and can access all of its
   lists. A user or sub-user can create a list. Cross-household sharing and
-  per-list permissions are out of scope until confirmed.
+  per-list permissions are out of scope.
 - List members can add, edit and remove products, set their quantities and
   bought status, and reorder them. A local filter shows all products or only
   unbought products without changing what other members see.
 - All list changes, including quantity and order, appear for connected members
-  without a refresh. Internet connectivity is required for the initial release;
-  offline editing and notifications are not part of the MVP.
+  without a refresh. The initial release includes offline browsing and editing
+  and push notifications.
+- The initial release includes an iOS app and app-store release as well as the
+  Android wrapper.
+- The default language is Romanian (RO); English (EN) is also supported. Unit
+  entry behavior remains to be confirmed.
+- The MVP includes list renaming and deletion, account deletion, audit history
+  and a defined data-retention policy.
 
 ## User experience
 
-1. The admin creates a primary account and provides a secure activation method.
-   The primary user signs in and creates sub-users with their own credentials.
+1. The admin creates a primary account and sends an email invitation for
+   activation. The primary user signs in and creates sub-users with their own
+   credentials. Administrators manage credential recovery.
 2. A member opens the list overview, creates or selects a list, and adds a
    product with a name, positive quantity and optional unit. Duplicate names are
    allowed as separate items.
@@ -54,10 +61,10 @@ the native wrapper, with desktop layouts as a secondary concern.
   clients over WebSockets. The Astro/Worker API authenticates requests and
   routes them to the appropriate object; do not expose object IDs as authority.
 - **Mobile:** follow the [sport-mentoring-app mobile wrapper](https://github.com/paulstan1984/sport-mentoring-app/tree/2faba204d10075e31e2d66f10f452389a2f938ac/mobile):
-  a Capacitor Android shell loading the hosted web app. Use HTTPS-only
+  Capacitor Android and iOS shells loading the hosted web app. Use HTTPS-only
   production navigation, restrict allowed origins and external links, and
   protect native signing credentials. Confirm store and platform requirements
-  before release. iOS and push notifications require separate decisions.
+  before release. Include push notifications in the initial release.
 
 ### Access and security
 
@@ -106,6 +113,11 @@ the client can reconcile or ask the user to retry. Reorders submit the intended
 order against a revision, including when a filter is active; stale reorders
 must be retried rather than silently overwriting concurrent changes.
 
+When offline, allow browsing and editing; synchronize pending changes when
+connectivity returns. Reconcile concurrent changes rather than silently
+overwriting them. Push notifications announce relevant list changes without
+exposing product names in notification previews.
+
 On reconnect, missing or out-of-order events, or uncertain delivery, fetch a
 fresh authoritative snapshot and resume from its revision. Acknowledgements
 and broadcasts can arrive in either order; clients deduplicate by revision and
@@ -119,7 +131,8 @@ Provide complete RO and EN translations for navigation, forms, errors, empty
 states and accessibility labels. Store the chosen locale on the account,
 provide a language switcher, and use locale-aware number formatting and input
 parsing for quantities. Product names and units are user-entered and are not
-automatically translated. Confirm the default language.
+automatically translated. Romanian is the default language. Confirm how units
+are entered and localized before implementation.
 
 ## Delivery milestones
 
@@ -132,8 +145,9 @@ automatically translated. Confirm the default language.
    filtering and accessible ordering; persist through the list object.
 4. **Collaboration:** WebSocket updates, revisions, conflict handling,
    reconnect/resnapshot, membership revocation and operational monitoring.
-5. **Mobile and release:** Capacitor Android shell, device and network testing,
-   release signing, backup/restore rehearsal and staged deployment.
+5. **Mobile and release:** Capacitor Android and iOS shells, device and network
+   testing, app-store releases, release signing, backup/restore rehearsal and
+   staged deployment.
 
 ## Acceptance and verification
 
@@ -146,22 +160,31 @@ automatically translated. Confirm the default language.
   other; reconnecting after missed events restores the authoritative state.
 - Revoking access closes active connections and prevents later reads and writes,
   including after retries or partial failures.
-- RO and EN cover all user-facing states. Dragging and its non-drag alternative
-  work on touch, keyboard and screen readers at phone sizes.
+- RO and EN cover all user-facing states, with RO as the default. Dragging and
+  its non-drag alternative work on touch, keyboard and screen readers at phone
+  sizes.
+- Lists can be renamed and deleted; accounts can be deleted; audit history and
+  data-retention behavior follow the defined policy.
+- Members can browse and edit while offline and synchronize safely on
+  reconnect. Push notifications and both iOS and Android app-store releases are
+  supported.
 - Add unit tests for validation, permissions, ordering and translations;
   integration tests for persistence, concurrency, reconnect and revocation;
   and end-to-end tests across two browser sessions. Exercise real mobile devices
   and the Android wrapper, including poor connectivity and session expiry.
 
-## Questions to confirm
+## Confirmed decisions and remaining clarification
 
-1. Should every sub-user see every household list, or are per-list sharing and
-   different permissions required? Can lists be shared across households?
-2. How should accounts be activated and passwords recovered: email invitations,
-   another channel, or administrator-managed credentials?
-3. Are offline browsing/editing, push notifications, iOS or app-store release
-   required in the first version?
-4. Which language is the default, and should units be free text or selected from
-   a fixed localized list?
-5. Are list renaming/deletion, account deletion, audit history or data retention
-   policies required for the MVP?
+- Every sub-user can access every list in their household; there is no
+  cross-household sharing or per-list permission model.
+- Use email invitations for account activation and administrator-managed
+  credential recovery.
+- Offline browsing/editing, push notifications, iOS and app-store releases are
+  in the initial release.
+- Romanian is the default language.
+- List renaming/deletion, account deletion, audit history and data retention are
+  required for the MVP.
+- **Clarification needed before implementation:** the approved answer specifies
+  the default language but does not specify whether units should be free text or
+  chosen from a fixed localized list. The exact retention policy and audit
+  history requirements also need definition before their implementation.
