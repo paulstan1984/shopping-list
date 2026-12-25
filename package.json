@@ -1,0 +1,27 @@
+{
+  "name": "shopping-list",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A shared, phone-first household shopping list.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "deploy": "astro build && cf deploy --prebuilt",
+    "generate-types": "cf workers types"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@astrojs/cloudflare": "^15.0.0",
+    "@cloudflare/vite-plugin": "^2.0.0",
+    "astro": "^7.5.3",
+    "cf": "^1.4.0",
+    "typescript": "^6"
+  },
+  "overrides": {
+    "svgo": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0"
+    }
+  }
+}

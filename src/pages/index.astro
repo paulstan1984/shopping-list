@@ -1,0 +1,247 @@
+---
+const translations = {
+  ro: {
+    title: 'Listele de cumpărături, împreună',
+    description: 'O listă de cumpărături simplă, comună pentru toată gospodăria.',
+    eyebrow: 'LISTA CASEI',
+    heading: 'Cumpărăturile casei, într-un singur loc.',
+    intro: 'Creează liste împreună cu familia și păstrează fiecare produs la îndemână.',
+    empty: 'Listele tale vor apărea aici.',
+    language: 'English',
+    languageLabel: 'Schimbă limba în engleză',
+    brandLabel: 'Lista casei — pagina principală',
+  },
+  en: {
+    title: 'Shared shopping lists',
+    description: 'A simple shopping list shared with your whole household.',
+    eyebrow: 'HOUSEHOLD LIST',
+    heading: 'Your household shopping, all in one place.',
+    intro: 'Make lists together and keep every item close at hand.',
+    empty: 'Your lists will appear here.',
+    language: 'Română',
+    languageLabel: 'Switch language to Romanian',
+    brandLabel: 'Household list — home',
+  },
+};
+---
+
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="theme-color" content="#f6f7f2" />
+    <meta name="description" content={translations.ro.description} />
+    <title>{translations.ro.title}</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label={translations.ro.brandLabel}>
+          <span class="brand-mark" aria-hidden="true">✓</span>
+          <span data-copy="eyebrow">{translations.ro.eyebrow}</span>
+        </a>
+        <button
+          class="language-switch"
+          type="button"
+          aria-label={translations.ro.languageLabel}
+          data-copy="language"
+        >{translations.ro.language}</button>
+      </header>
+
+      <section class="welcome" aria-labelledby="welcome-title">
+        <div class="welcome-copy">
+          <p class="eyebrow" data-copy="eyebrow">{translations.ro.eyebrow}</p>
+          <h1 id="welcome-title" data-copy="heading">{translations.ro.heading}</h1>
+          <p class="intro" data-copy="intro">{translations.ro.intro}</p>
+        </div>
+        <div class="list-card" aria-live="polite">
+          <div class="card-heading">
+            <span class="list-icon" aria-hidden="true">☷</span>
+            <span data-copy="eyebrow">{translations.ro.eyebrow}</span>
+          </div>
+          <p class="empty-state" data-copy="empty">{translations.ro.empty}</p>
+        </div>
+      </section>
+    </main>
+
+    <script define:vars={{ translations }}>
+      const switcher = document.querySelector('.language-switch');
+      const metaDescription = document.querySelector('meta[name="description"]');
+
+      function setLanguage(language) {
+        const copy = translations[language];
+        document.documentElement.lang = language;
+        document.title = copy.title;
+        metaDescription.setAttribute('content', copy.description);
+        document.querySelectorAll('[data-copy]').forEach((element) => {
+          const key = element.getAttribute('data-copy');
+          element.textContent = copy[key];
+        });
+        switcher.setAttribute('aria-label', copy.languageLabel);
+        document.querySelector('.brand').setAttribute('aria-label', copy.brandLabel);
+        try {
+          localStorage.setItem('shopping-list-locale', language);
+        } catch {
+          // The language switch still works when storage is unavailable.
+        }
+      }
+
+      switcher.addEventListener('click', () => {
+        const nextLanguage = document.documentElement.lang === 'ro' ? 'en' : 'ro';
+        setLanguage(nextLanguage);
+      });
+
+      try {
+        const savedLanguage = localStorage.getItem('shopping-list-locale');
+        if (savedLanguage === 'en') setLanguage(savedLanguage);
+      } catch {
+        // Romanian remains the default when storage is unavailable.
+      }
+    </script>
+  </body>
+</html>
+
+<style>
+  :global(*) {
+    box-sizing: border-box;
+  }
+
+  :global(body) {
+    margin: 0;
+    background: #f6f7f2;
+    color: #18372b;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  .shell {
+    width: min(100% - 2rem, 68rem);
+    margin: 0 auto;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 5rem;
+    border-bottom: 1px solid #dce3d9;
+  }
+
+  .brand,
+  .language-switch {
+    color: inherit;
+    font: inherit;
+  }
+
+  .brand {
+    display: inline-flex;
+    gap: 0.65rem;
+    align-items: center;
+    font-size: 0.8rem;
+    font-weight: 750;
+    letter-spacing: 0.08em;
+    text-decoration: none;
+  }
+
+  .brand-mark,
+  .list-icon {
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    border-radius: 0.7rem;
+    background: #d8eddb;
+    color: #246142;
+  }
+
+  .language-switch {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.85rem;
+    border: 1px solid #c9d6cb;
+    border-radius: 999px;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .language-switch:hover {
+    background: #e9eee6;
+  }
+
+  :focus-visible {
+    outline: 3px solid #4f9367;
+    outline-offset: 3px;
+  }
+
+  .welcome {
+    display: grid;
+    gap: 2rem;
+    padding: clamp(3.5rem, 11vw, 7rem) 0;
+  }
+
+  .welcome-copy {
+    max-width: 39rem;
+  }
+
+  .eyebrow {
+    margin: 0 0 1rem;
+    color: #49745a;
+    font-size: 0.75rem;
+    font-weight: 750;
+    letter-spacing: 0.13em;
+  }
+
+  h1 {
+    max-width: 11ch;
+    margin: 0;
+    font-size: clamp(2.6rem, 11vw, 5.6rem);
+    font-weight: 680;
+    letter-spacing: -0.065em;
+    line-height: 0.98;
+  }
+
+  .intro {
+    max-width: 31rem;
+    margin: 1.4rem 0 0;
+    color: #52675a;
+    font-size: clamp(1rem, 2.5vw, 1.2rem);
+    line-height: 1.65;
+  }
+
+  .list-card {
+    align-self: end;
+    min-height: 10rem;
+    padding: 1.25rem;
+    border: 1px solid #e0e6de;
+    border-radius: 1rem;
+    background: #fff;
+    box-shadow: 0 1.25rem 3rem #18372b0b;
+  }
+
+  .card-heading {
+    display: flex;
+    gap: 0.7rem;
+    align-items: center;
+    color: #49745a;
+    font-size: 0.75rem;
+    font-weight: 750;
+    letter-spacing: 0.08em;
+  }
+
+  .empty-state {
+    margin: 1.2rem 0 0;
+    color: #68796e;
+  }
+
+  @media (min-width: 48rem) {
+    .welcome {
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 4rem;
+      align-items: end;
+      padding-top: 9rem;
+    }
+
+    .list-card {
+      margin-bottom: 0.35rem;
+    }
+  }
+</style>
