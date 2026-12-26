@@ -11,6 +11,24 @@ Cloudflare, in Romanian (RO) and English (EN).
 - `npm run build` creates a Cloudflare Worker build.
 - `npm run preview` previews the build locally.
 - `npm run deploy` builds and deploys the Worker.
+- `npm test` runs the password hashing and credential validation tests.
+
+## Accounts and first-time setup
+
+The app stores accounts in the configured Cloudflare D1 database. Create a D1
+database named `shopping-list`, bind it as `DB`, and apply
+`migrations/0001_auth.sql` before running or deploying the app. Apply D1
+migrations with `cf d1 migrations apply <database-id> --dir migrations` (add
+`--local` for a local D1 database). Set the
+`ADMIN_SETUP_TOKEN` Worker secret to a randomly generated value of at least 32
+characters; for local development, put it in the ignored `.dev.vars` file.
+The first visit displays administrator setup only while the database has no
+administrator. After setup, administrators can create primary user accounts,
+and primary users can create sub-user accounts. All users sign in with their
+username and password.
+
+Passwords are stored as salted PBKDF2-SHA-256 hashes and are never stored as
+MD5. The first administrator setup is protected by the one-time setup secret.
 
 ## Scope and assumptions
 
