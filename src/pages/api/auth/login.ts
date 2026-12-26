@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { createSession, database, DUMMY_PASSWORD_HASH, json, type User, verifyPassword } from '../../../lib/server/auth';
+import { createSession, database, hashPassword, json, type User, verifyPassword } from '../../../lib/server/auth';
 
 export const prerender = false;
 
@@ -33,12 +33,19 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     `SELECT id, username, password_hash, role, parent_id, locale
      FROM users WHERE username = ? COLLATE NOCASE AND disabled_at IS NULL`,
   ).bind(username).first<User & { password_hash: string }>();
-  const passwordMatches = await verifyPassword(body.password, row?.password_hash ?? DUMMY_PASSWORD_HASH);
+  const passwordMatches = row
+    ? await verifyPassword(body.password, row.password_hash)
+    : (await hashPassword(body.password), false);
   if (!row || !passwordMatches) {
     await database().prepare(
       'INSERT INTO login_attempts (attempt_key, attempted_at) VALUES (?, ?)',
     ).bind(attemptKey, now).run();
     return json({ error: 'invalid_credentials' }, 401);
+  }
+
+  if (row.password_hash.startsWith('pbkdf2-sha256$')) {
+    await database().prepare('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?')
+      .bind(await hashPassword(body.password), row.id, row.password_hash).run();
   }
 
   await database().prepare('DELETE FROM login_attempts WHERE attempt_key = ?').bind(attemptKey).run();

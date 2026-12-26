@@ -26,6 +26,15 @@ const translations = {
     createAccountIntro: 'Alege un nume de utilizator și o parolă temporară pentru noul cont.',
     accounts: 'Conturi create de tine',
     emptyAccounts: 'Nu ai creat încă niciun cont.',
+    disabled: 'Dezactivat',
+    disableAccount: 'Dezactivează',
+    disabledSuccess: 'Cont dezactivat.',
+    changeCredentials: 'Schimbă datele de autentificare',
+    currentPassword: 'Parola actuală',
+    newPassword: 'Parola nouă',
+    confirmPassword: 'Confirmă parola nouă',
+    saveCredentials: 'Salvează datele',
+    credentialsUpdated: 'Datele au fost actualizate. Autentifică-te din nou.',
     logout: 'Deconectare',
     usernameHint: '3–32 caractere: litere, cifre, punct, cratimă sau underscore.',
     passwordHint: 'Folosește cel puțin 12 caractere.',
@@ -69,6 +78,15 @@ const translations = {
     createAccountIntro: 'Choose a username and temporary password for the new account.',
     accounts: 'Accounts you created',
     emptyAccounts: 'You have not created any accounts yet.',
+    disabled: 'Disabled',
+    disableAccount: 'Disable',
+    disabledSuccess: 'Account disabled.',
+    changeCredentials: 'Change sign-in credentials',
+    currentPassword: 'Current password',
+    newPassword: 'New password',
+    confirmPassword: 'Confirm new password',
+    saveCredentials: 'Save credentials',
+    credentialsUpdated: 'Credentials updated. Sign in again.',
     logout: 'Sign out',
     usernameHint: '3–32 characters: letters, numbers, dot, hyphen, or underscore.',
     passwordHint: 'Use at least 12 characters.',
@@ -158,6 +176,21 @@ const translations = {
           </button>
         </div>
 
+        <article class="form-card admin-credentials" id="admin-credentials-card" hidden>
+          <h2 data-copy="changeCredentials">{translations.ro.changeCredentials}</h2>
+          <form id="credentials-form">
+            <label for="credentials-username" data-copy="username">{translations.ro.username}</label>
+            <input id="credentials-username" name="username" autocomplete="username" minlength="3" maxlength="32" required />
+            <label for="credentials-current-password" data-copy="currentPassword">{translations.ro.currentPassword}</label>
+            <input id="credentials-current-password" name="currentPassword" type="password" autocomplete="current-password" maxlength="256" required />
+            <label for="credentials-password" data-copy="newPassword">{translations.ro.newPassword}</label>
+            <input id="credentials-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required />
+            <label for="credentials-confirm-password" data-copy="confirmPassword">{translations.ro.confirmPassword}</label>
+            <input id="credentials-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" required />
+            <button class="primary-button" type="submit" data-copy="saveCredentials">{translations.ro.saveCredentials}</button>
+          </form>
+        </article>
+
         <section class="account-grid">
           <article class="form-card" id="create-account-card" hidden>
             <h2 data-copy="createAccountTitle">{translations.ro.createAccountTitle}</h2>
@@ -230,6 +263,9 @@ const translations = {
         document.querySelectorAll('.role-pill').forEach((element) => {
           element.textContent = text[`role_${element.dataset.role}`];
         });
+        document.querySelectorAll('.account-status-pill').forEach((element) => {
+          element.textContent = text.disabled;
+        });
         [authMessage, accountMessage].forEach((element) => {
           element.textContent = text[element.dataset.messageKey] || element.dataset.messageKey || '';
         });
@@ -265,6 +301,8 @@ const translations = {
         if (user.locale === 'en' || user.locale === 'ro') setLanguage(user.locale, false);
 
         const canManageAccounts = user.role === 'admin' || user.role === 'primary';
+        document.querySelector('#admin-credentials-card').hidden = user.role !== 'admin';
+        document.querySelector('#credentials-username').value = user.username;
         document.querySelector('#create-account-card').hidden = !canManageAccounts;
         document.querySelector('#accounts-card').hidden = !canManageAccounts;
         if (canManageAccounts) loadAccounts();
@@ -288,6 +326,19 @@ const translations = {
             role.dataset.role = account.role;
             role.textContent = copy()[`role_${account.role}`];
             item.append(username, role);
+            if (account.disabled_at) {
+              const status = document.createElement('span');
+              status.className = 'role-pill account-status-pill';
+              status.textContent = copy().disabled;
+              item.append(status);
+            } else {
+              const disableButton = document.createElement('button');
+              disableButton.type = 'button';
+              disableButton.className = 'secondary-button';
+              disableButton.dataset.disableAccount = account.id;
+              disableButton.textContent = copy().disableAccount;
+              item.append(disableButton);
+            }
             list.append(item);
           }
           document.querySelector('#accounts-empty').hidden = users.length > 0;
@@ -347,6 +398,51 @@ const translations = {
         } catch (error) {
           setMessage(accountMessage, errorMessage(error.message));
         } finally {
+          button.disabled = false;
+        }
+      });
+
+      document.querySelector('#credentials-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const values = Object.fromEntries(new FormData(event.currentTarget));
+        setMessage(authMessage, 'saving');
+        try {
+          const response = await fetch('/api/auth/credentials', {
+            method: 'PATCH',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+            body: JSON.stringify(values),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || 'generic');
+          currentUser = null;
+          csrfToken = '';
+          dashboardView.hidden = true;
+          authView.hidden = false;
+          document.querySelector('#login-form').reset();
+          setMessage(authMessage, 'credentialsUpdated');
+        } catch (error) {
+          setMessage(accountMessage, errorMessage(error.message));
+        }
+      });
+
+      document.querySelector('#accounts-list').addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-disable-account]');
+        if (!button) return;
+        button.disabled = true;
+        try {
+          const response = await fetch('/api/users', {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+            body: JSON.stringify({ id: button.dataset.disableAccount }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || 'generic');
+          setMessage(accountMessage, 'disabledSuccess');
+          await loadAccounts();
+        } catch (error) {
+          setMessage(accountMessage, errorMessage(error.message));
           button.disabled = false;
         }
       });

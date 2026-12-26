@@ -1,13 +1,14 @@
 import { env } from 'cloudflare:workers';
-import { validCredentials } from '../password';
+import { hashPassword as derivePasswordHash, validCredentials, verifyPassword as verifyDerivedPassword } from '../password';
 
-export { DUMMY_PASSWORD_HASH, hashPassword, validCredentials, verifyPassword } from '../password';
+export { validCredentials };
 
 const SESSION_COOKIE = '__Host-shopping-session';
 const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7;
 interface WorkerBindings {
   DB: D1Database;
   ADMIN_SETUP_TOKEN?: string;
+  PASSWORD_PEPPER?: string;
 }
 export type UserRole = 'admin' | 'primary' | 'subuser';
 
@@ -17,6 +18,7 @@ export interface User {
   role: UserRole;
   parent_id: string | null;
   locale: 'ro' | 'en';
+  disabled_at?: number | null;
 }
 
 interface SessionRow extends User {
@@ -25,6 +27,22 @@ interface SessionRow extends User {
 
 export function database(): D1Database {
   return (env as unknown as WorkerBindings).DB;
+}
+
+function passwordPepper(): string {
+  const pepper = (env as unknown as WorkerBindings).PASSWORD_PEPPER;
+  if (typeof pepper !== 'string' || pepper.length < 32) {
+    throw new Error('PASSWORD_PEPPER must contain at least 32 characters.');
+  }
+  return pepper;
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  return derivePasswordHash(password, passwordPepper());
+}
+
+export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
+  return verifyDerivedPassword(password, storedHash, passwordPepper());
 }
 
 function toBase64Url(bytes: Uint8Array): string {

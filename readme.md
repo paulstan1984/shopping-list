@@ -22,13 +22,23 @@ migrations with `cf d1 migrations apply <database-id> --dir migrations` (add
 `--local` for a local D1 database). Set the
 `ADMIN_SETUP_TOKEN` Worker secret to a randomly generated value of at least 32
 characters; for local development, put it in the ignored `.dev.vars` file.
+Set `PASSWORD_PEPPER` to a separate random secret of at least 32 characters.
+Keep the pepper stable so stored password hashes remain verifiable; never
+commit either secret.
 The first visit displays administrator setup only while the database has no
 administrator. After setup, administrators can create primary user accounts,
 and primary users can create sub-user accounts. All users sign in with their
 username and password.
 
 Passwords are stored as salted PBKDF2-SHA-256 hashes and are never stored as
-MD5. The first administrator setup is protected by the one-time setup secret.
+MD5. The first administrator chooses their username and password during
+one-time setup. Administrators can create and disable primary accounts;
+primary users can create and disable their own sub-user accounts. Disabling
+an account invalidates its sessions. Administrators can update their own
+username and password. Existing PBKDF2 hashes are accepted and upgraded to
+peppered hashes after a successful sign-in. Invitations and credential
+recovery are not configured; securely communicate initial credentials to new
+users.
 
 ## Scope and assumptions
 

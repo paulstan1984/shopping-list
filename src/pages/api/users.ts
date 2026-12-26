@@ -10,11 +10,11 @@ export const GET: APIRoute = async ({ request }) => {
 
   const accounts = user.role === 'admin'
     ? await database().prepare(
-      `SELECT id, username, role, parent_id, locale FROM users
+      `SELECT id, username, role, parent_id, locale, disabled_at FROM users
        WHERE role = 'primary' ORDER BY username COLLATE NOCASE`,
     ).all<User>()
     : await database().prepare(
-      `SELECT id, username, role, parent_id, locale FROM users
+      `SELECT id, username, role, parent_id, locale, disabled_at FROM users
        WHERE role = 'subuser' AND parent_id = ? ORDER BY username COLLATE NOCASE`,
     ).bind(user.id).all<User>();
   return json({ users: accounts.results });
@@ -67,4 +67,36 @@ export const POST: APIRoute = async ({ request }) => {
       locale: user.locale,
     },
   }, 201);
+};
+
+export const DELETE: APIRoute = async ({ request }) => {
+  const user = await authenticatedUser(request, true);
+  if (!user) return json({ error: 'unauthorized' }, 401);
+  if (user.role === 'subuser') return json({ error: 'forbidden' }, 403);
+
+  let body: { id?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: 'invalid_request' }, 400);
+  }
+  if (typeof body.id !== 'string' || body.id.length > 64 || body.id === user.id) {
+    return json({ error: 'invalid_request' }, 400);
+  }
+
+  const account = await database().prepare(
+    'SELECT id, role, parent_id, disabled_at FROM users WHERE id = ?',
+  ).bind(body.id).first<{ id: string; role: UserRole; parent_id: string | null; disabled_at: number | null }>();
+  const canDisable = user.role === 'admin'
+    ? account?.role === 'primary'
+    : account?.role === 'subuser' && account.parent_id === user.id;
+  if (!account || !canDisable || account.disabled_at !== null) return json({ error: 'not_found' }, 404);
+
+  const now = Math.floor(Date.now() / 1000);
+  await database().batch([
+    database().prepare('UPDATE users SET disabled_at = ? WHERE id = ? AND disabled_at IS NULL')
+      .bind(now, account.id),
+    database().prepare('DELETE FROM sessions WHERE user_id = ?').bind(account.id),
+  ]);
+  return json({ success: true });
 };
