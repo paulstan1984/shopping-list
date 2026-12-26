@@ -19,7 +19,7 @@ The admin panel is available at `/admin` and stores credentials in the D1
 `users` table. The table contains only `username` and `password`; password
 values use salted PBKDF2-SHA-256 hashes. `PASSWORD_PEPPER` is an additional
 random secret and must be at least 32 characters long. Never commit either
-secret.
+secret, and keep the pepper stable so existing passwords remain verifiable.
 
 Apply `migrations/0001_admin_auth.sql` to the D1 database before using the
 panel. For example, after obtaining the database ID, apply migrations with

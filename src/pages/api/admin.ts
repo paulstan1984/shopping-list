@@ -106,9 +106,13 @@ async function recordLoginFailure(db: WorkerEnv['DB'], keys: string[]): Promise<
   await db.batch(keys.map((key) => db.prepare(
     `INSERT INTO login_attempts (username, attempts, locked_until) VALUES (?, 1, 0)
      ON CONFLICT(username) DO UPDATE SET
-       attempts = CASE WHEN locked_until > ? THEN attempts + 1 ELSE 1 END,
+       attempts = CASE
+         WHEN locked_until > 0 AND locked_until <= ? THEN 1
+         ELSE attempts + 1
+       END,
        locked_until = CASE
          WHEN locked_until > ? THEN locked_until
+         WHEN locked_until > 0 THEN 0
          WHEN attempts >= 4 THEN ?
          ELSE 0
        END`,
