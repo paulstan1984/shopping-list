@@ -206,11 +206,13 @@ const translations = {
       }
 
       function setMessage(element, message = '') {
-        element.textContent = message;
+        element.dataset.messageKey = message;
+        element.textContent = copy()[message] || message;
       }
 
       function errorMessage(error) {
-        return copy()[`error_${error}`] || copy().error_generic;
+        const key = `error_${error}`;
+        return copy()[key] ? key : 'error_generic';
       }
 
       function setLanguage(nextLocale, persist = true) {
@@ -225,6 +227,12 @@ const translations = {
         });
         switcher.setAttribute('aria-label', text.languageLabel);
         document.querySelector('.brand').setAttribute('aria-label', text.brand);
+        document.querySelectorAll('.role-pill').forEach((element) => {
+          element.textContent = text[`role_${element.dataset.role}`];
+        });
+        [authMessage, accountMessage].forEach((element) => {
+          element.textContent = text[element.dataset.messageKey] || element.dataset.messageKey || '';
+        });
         if (currentUser) {
           document.querySelector('#dashboard-title').textContent = `${text.welcome}, ${currentUser.username}`;
           document.querySelector('#role-label').textContent = text[`role_${currentUser.role}`];
@@ -277,6 +285,7 @@ const translations = {
             username.textContent = account.username;
             const role = document.createElement('span');
             role.className = 'role-pill';
+            role.dataset.role = account.role;
             role.textContent = copy()[`role_${account.role}`];
             item.append(username, role);
             list.append(item);
@@ -302,7 +311,7 @@ const translations = {
 
       document.querySelector('#login-form').addEventListener('submit', async (event) => {
         event.preventDefault();
-        setMessage(authMessage, copy().saving);
+        setMessage(authMessage, 'saving');
         try {
           const result = await postForm('/api/auth/login', event.currentTarget);
           csrfToken = result.csrfToken;
@@ -314,7 +323,7 @@ const translations = {
 
       document.querySelector('#setup-form').addEventListener('submit', async (event) => {
         event.preventDefault();
-        setMessage(authMessage, copy().saving);
+        setMessage(authMessage, 'saving');
         try {
           const result = await postForm('/api/auth/setup', event.currentTarget);
           csrfToken = result.csrfToken;
@@ -326,13 +335,14 @@ const translations = {
 
       document.querySelector('#create-account-form').addEventListener('submit', async (event) => {
         event.preventDefault();
-        setMessage(accountMessage, copy().saving);
+        const form = event.currentTarget;
+        setMessage(accountMessage, 'saving');
         const button = document.querySelector('#create-account-button');
         button.disabled = true;
         try {
-          await postForm('/api/users', event.currentTarget, { 'X-CSRF-Token': csrfToken });
-          event.currentTarget.reset();
-          setMessage(accountMessage, copy().saved);
+          await postForm('/api/users', form, { 'X-CSRF-Token': csrfToken });
+          form.reset();
+          setMessage(accountMessage, 'saved');
           await loadAccounts();
         } catch (error) {
           setMessage(accountMessage, errorMessage(error.message));

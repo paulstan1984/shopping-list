@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { hashPassword, validCredentials, verifyPassword } from '../src/lib/password.ts';
+import { DUMMY_PASSWORD_HASH, hashPassword, validCredentials, verifyPassword } from '../src/lib/password.ts';
 
 test('password hashes are salted, non-reversible, and verified', async () => {
   const first = await hashPassword('a-long-enough-password');
@@ -15,6 +15,7 @@ test('password hashes are salted, non-reversible, and verified', async () => {
 test('password verification rejects malformed and unsupported hashes', async () => {
   assert.equal(await verifyPassword('password', 'not-a-password-hash'), false);
   assert.equal(await verifyPassword('password', 'pbkdf2-sha256$1$bad$bad'), false);
+  assert.equal(await verifyPassword('password', DUMMY_PASSWORD_HASH), false);
 });
 
 test('credential validation accepts bounded usernames and strong passwords', () => {

@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { validCredentials } from '../password';
 
-export { hashPassword, validCredentials, verifyPassword } from '../password';
+export { DUMMY_PASSWORD_HASH, hashPassword, validCredentials, verifyPassword } from '../password';
 
 const SESSION_COOKIE = '__Host-shopping-session';
 const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7;

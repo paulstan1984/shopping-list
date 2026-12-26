@@ -17,7 +17,9 @@ Cloudflare, in Romanian (RO) and English (EN).
 
 The app stores accounts in the configured Cloudflare D1 database. Create a D1
 database named `shopping-list`, bind it as `DB`, and apply
-`migrations/0001_auth.sql` before running or deploying the app. Set the
+`migrations/0001_auth.sql` before running or deploying the app. Apply D1
+migrations with `cf d1 migrations apply <database-id> --dir migrations` (add
+`--local` for a local D1 database). Set the
 `ADMIN_SETUP_TOKEN` Worker secret to a randomly generated value of at least 32
 characters; for local development, put it in the ignored `.dev.vars` file.
 The first visit displays administrator setup only while the database has no

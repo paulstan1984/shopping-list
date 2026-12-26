@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { createSession, database, json, type User, verifyPassword } from '../../../lib/server/auth';
+import { createSession, database, DUMMY_PASSWORD_HASH, json, type User, verifyPassword } from '../../../lib/server/auth';
 
 export const prerender = false;
 
@@ -33,7 +33,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     `SELECT id, username, password_hash, role, parent_id, locale
      FROM users WHERE username = ? COLLATE NOCASE AND disabled_at IS NULL`,
   ).bind(username).first<User & { password_hash: string }>();
-  const passwordMatches = await verifyPassword(body.password, row?.password_hash ?? '');
+  const passwordMatches = await verifyPassword(body.password, row?.password_hash ?? DUMMY_PASSWORD_HASH);
   if (!row || !passwordMatches) {
     await database().prepare(
       'INSERT INTO login_attempts (attempt_key, attempted_at) VALUES (?, ?)',

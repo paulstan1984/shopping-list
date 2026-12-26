@@ -32,3 +32,4 @@ CREATE TABLE login_attempts (
 );
 
 CREATE INDEX login_attempts_window ON login_attempts(attempt_key, attempted_at);
+CREATE INDEX login_attempts_expiry ON login_attempts(attempted_at);

@@ -5,7 +5,7 @@ export const prerender = false;
 
 export const GET: APIRoute = async ({ request }) => {
   const user = await authenticatedUser(request);
-  return user ? json({ user }) : json({ user: null }, 401);
+  return json({ user });
 };
 
 export const DELETE: APIRoute = async ({ request }) => {

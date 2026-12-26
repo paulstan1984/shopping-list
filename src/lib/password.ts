@@ -1,4 +1,6 @@
 const PASSWORD_ITERATIONS = 600_000;
+export const DUMMY_PASSWORD_HASH =
+  'pbkdf2-sha256$600000$AAECAwQFBgcICQoLDA0ODw$X1NHODoQZGE0eHVvwfQzWBJ6vAGnADeNem5ZtImfI50';
 
 function toBase64Url(bytes: Uint8Array): string {
   let binary = '';
