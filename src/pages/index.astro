@@ -287,6 +287,8 @@ const translations = {
       let lists = [];
       let selectedList = null;
       let draggingId = null;
+      let listMutationPending = false;
+      let listSession = 0;
 
       function copy() {
         return translations[locale];
@@ -351,6 +353,7 @@ const translations = {
       }
 
       function showDashboard(user) {
+        listSession += 1;
         currentUser = user;
         csrfToken = getCsrfCookie() || csrfToken;
         authView.hidden = true;
@@ -438,12 +441,15 @@ const translations = {
       }
 
       async function loadLists() {
+        const session = listSession;
         try {
           const result = await listRequest('/api/lists');
+          if (session !== listSession) return;
           lists = result.lists;
           if (selectedList) selectedList = lists.find((list) => list.id === selectedList.id) || null;
           renderLists();
         } catch (error) {
+          if (session !== listSession) return;
           setMessage(listMessage, errorMessage(error.message));
         }
       }
@@ -570,23 +576,29 @@ const translations = {
       }
 
       async function mutate(change) {
-        if (!selectedList) return false;
+        if (!selectedList || listMutationPending) return false;
+        const listId = selectedList.id;
+        const session = listSession;
+        listMutationPending = true;
         setMessage(listMessage, 'saving');
         try {
-          const result = await listRequest(`/api/lists/${selectedList.id}`, 'POST', { revision: selectedList.revision, change });
+          const result = await listRequest(`/api/lists/${listId}`, 'POST', { revision: selectedList.revision, change });
+          if (session !== listSession) return false;
           if (change.type === 'deleteList') {
-            lists = lists.filter((list) => list.id !== selectedList.id);
-            selectedList = null;
+            lists = lists.filter((list) => list.id !== listId);
+            if (selectedList?.id === listId) selectedList = null;
           } else {
-            selectedList = result.list;
-            lists = lists.map((list) => list.id === selectedList.id ? selectedList : list);
+            lists = lists.map((list) => list.id === listId ? result.list : list);
+            if (selectedList?.id === listId) selectedList = result.list;
           }
           renderLists();
           setMessage(listMessage, 'listSaved');
           return true;
         } catch (error) {
-          setMessage(listMessage, errorMessage(error.message));
+          if (session === listSession) setMessage(listMessage, errorMessage(error.message));
           return false;
+        } finally {
+          listMutationPending = false;
         }
       }
 
@@ -602,15 +614,21 @@ const translations = {
       document.querySelector('#create-list-form').addEventListener('submit', async (event) => {
         event.preventDefault();
         const form = event.currentTarget;
+        const button = form.querySelector('button');
+        const session = listSession;
+        button.disabled = true;
         setMessage(listMessage, 'saving');
         try {
           const result = await listRequest('/api/lists', 'POST', Object.fromEntries(new FormData(form)));
+          if (session !== listSession) return;
           lists.push(result.list);
           selectedList = result.list;
           form.reset();
           renderLists();
           setMessage(listMessage, 'listSaved');
-        } catch (error) { setMessage(listMessage, errorMessage(error.message)); }
+        } catch (error) {
+          if (session === listSession) setMessage(listMessage, errorMessage(error.message));
+        } finally { button.disabled = false; }
       });
       document.querySelector('#rename-list-form').addEventListener('submit', (event) => {
         event.preventDefault();
@@ -686,6 +704,10 @@ const translations = {
           const result = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(result.error || 'generic');
           currentUser = null;
+          listSession += 1;
+          lists = [];
+          selectedList = null;
+          renderLists();
           csrfToken = '';
           dashboardView.hidden = true;
           authView.hidden = false;
@@ -726,6 +748,10 @@ const translations = {
           });
         } finally {
           currentUser = null;
+          listSession += 1;
+          lists = [];
+          selectedList = null;
+          renderLists();
           csrfToken = '';
           dashboardView.hidden = true;
           authView.hidden = false;

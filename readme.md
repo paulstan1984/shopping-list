@@ -11,13 +11,13 @@ Cloudflare, in Romanian (RO) and English (EN).
 - `npm run build` creates a Cloudflare Worker build.
 - `npm run preview` previews the build locally.
 - `npm run deploy` builds and deploys the Worker.
-- `npm test` runs the password hashing and credential validation tests.
+- `npm test` runs the password and shopping-list operation tests.
 
 ## Accounts and first-time setup
 
 The app stores accounts in the configured Cloudflare D1 database. Create a D1
-database named `shopping-list`, bind it as `DB`, and apply
-`migrations/0001_auth.sql` before running or deploying the app. Apply D1
+database named `shopping-list`, bind it as `DB`, and apply all migrations
+in `migrations/` before running or deploying the app. Apply D1
 migrations with `cf d1 migrations apply <database-id> --dir migrations` (add
 `--local` for a local D1 database). Set the
 `ADMIN_SETUP_TOKEN` Worker secret to a randomly generated value of at least 32
@@ -39,6 +39,13 @@ username and password. Existing PBKDF2 hashes are accepted and upgraded to
 peppered hashes after a successful sign-in. Invitations and credential
 recovery are not configured; securely communicate initial credentials to new
 users.
+
+Primary users and their sub-users share household lists. They can create,
+rename and delete lists; add, edit, check, remove and reorder products; and
+filter bought products locally. List contents are stored in Durable Objects;
+the D1 database holds the household list directory. Conflicting edits are
+rejected and can be retried after reloading the list. Real-time updates and
+offline synchronization are not yet implemented.
 
 ## Scope and assumptions
 

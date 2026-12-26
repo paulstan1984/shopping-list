@@ -15,6 +15,12 @@ export interface ShoppingList {
   deleted: boolean;
 }
 
+export function userHousehold(user: { id: string; role: string; parent_id: string | null }): string | null {
+  if (user.role === 'primary') return user.id;
+  if (user.role === 'subuser') return user.parent_id;
+  return null;
+}
+
 function text(value: unknown, max: number, optional = false): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();

@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyChange, listName } from '../src/lib/list.ts';
+import { applyChange, listName, userHousehold } from '../src/lib/list.ts';
 
 const initial = () => ({ id: 'list', householdId: 'home', name: 'Food', revision: 0, items: [], deleted: false });
+
+test('only primary users and their sub-users have a household', () => {
+  assert.equal(userHousehold({ id: 'owner', role: 'primary', parent_id: null }), 'owner');
+  assert.equal(userHousehold({ id: 'member', role: 'subuser', parent_id: 'owner' }), 'owner');
+  assert.equal(userHousehold({ id: 'admin', role: 'admin', parent_id: null }), null);
+  assert.equal(userHousehold({ id: 'member', role: 'subuser', parent_id: null }), null);
+});
 
 test('list and item changes validate inputs and preserve independent duplicates', () => {
   assert.equal(listName('  '), null);
@@ -23,6 +30,9 @@ test('editing, checking, ordering, removing and deleting lists', () => {
   state = applyChange(state, { type: 'add', name: 'B', quantity: 2, unit: '' });
   const [a, b] = state.items.map((item) => item.id);
   assert.equal(applyChange(state, { type: 'order', ids: [a, a] }), null);
+  assert.equal(applyChange(state, { type: 'order', ids: [a, 'other'] }), null);
+  assert.equal(applyChange(state, { type: 'bought', id: a, bought: 'true' }), null);
+  assert.equal(applyChange(state, { type: 'remove', id: 'other' }), null);
   state = applyChange(state, { type: 'order', ids: [b, a] });
   assert.deepEqual(state.items.map((item) => item.id), [b, a]);
   state = applyChange(state, { type: 'edit', id: a, name: 'New', quantity: 3, unit: 'kg' });
