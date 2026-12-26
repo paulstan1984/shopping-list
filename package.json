@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "test": "node --experimental-strip-types --test tests/*.test.ts",
     "preview": "astro preview",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "deploy": "astro build && cf deploy --prebuilt",
     "generate-types": "cf workers types"
   },

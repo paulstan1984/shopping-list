@@ -9,33 +9,36 @@ Cloudflare, in Romanian (RO) and English (EN).
 - `npm install` installs dependencies.
 - `npm run dev` starts the local development server.
 - `npm run build` creates a Cloudflare Worker build.
-- `npm test` runs the authentication utility tests.
 - `npm run preview` previews the build locally.
 - `npm run deploy` builds and deploys the Worker.
+- `npm test` runs the password hashing and credential validation tests.
 
-## Admin panel setup
+## Accounts and first-time setup
 
-The admin panel is available at `/admin` and stores credentials in the D1
-`users` table. The table contains only `username` and `password`; password
-values use salted PBKDF2-SHA-256 hashes. `PASSWORD_PEPPER` is an additional
-random secret and must be at least 32 characters long. Never commit either
-secret, and keep the pepper stable so existing passwords remain verifiable.
+The app stores accounts in the configured Cloudflare D1 database. Create a D1
+database named `shopping-list`, bind it as `DB`, and apply
+`migrations/0001_auth.sql` before running or deploying the app. Apply D1
+migrations with `cf d1 migrations apply <database-id> --dir migrations` (add
+`--local` for a local D1 database). Set the
+`ADMIN_SETUP_TOKEN` Worker secret to a randomly generated value of at least 32
+characters; for local development, put it in the ignored `.dev.vars` file.
+Set `PASSWORD_PEPPER` to a separate random secret of at least 32 characters.
+Keep the pepper stable so stored password hashes remain verifiable; never
+commit either secret.
+The first visit displays administrator setup only while the database has no
+administrator. After setup, administrators can create primary user accounts,
+and primary users can create sub-user accounts. All users sign in with their
+username and password.
 
-Apply `migrations/0001_admin_auth.sql` to the D1 database before using the
-panel. For example, after obtaining the database ID, apply migrations with
-`cf d1 migrations apply <database-id>` (add `--local` for a local D1 database).
-Configure `PASSWORD_PEPPER` and a unique `ADMIN_INITIAL_PASSWORD` of at least
-12 characters as Cloudflare Worker secrets. On the first request, the app
-creates the `admin` account only if the users table is empty. The first login
-must change both the username and password. Remove `ADMIN_INITIAL_PASSWORD`
-from the deployment after bootstrap.
-
-Administrators can create and disable primary accounts. A new account receives
-a cryptographically random temporary password, shown only in the creation
-response and requiring a password change on first use. Email delivery is not
-configured; share this one-time credential through a secure channel. Password
-recovery and primary-user sign-in screens are not included in this admin-panel
-milestone.
+Passwords are stored as salted PBKDF2-SHA-256 hashes and are never stored as
+MD5. The first administrator chooses their username and password during
+one-time setup. Administrators can create and disable primary accounts;
+primary users can create and disable their own sub-user accounts. Disabling
+an account invalidates its sessions. Administrators can update their own
+username and password. Existing PBKDF2 hashes are accepted and upgraded to
+peppered hashes after a successful sign-in. Invitations and credential
+recovery are not configured; securely communicate initial credentials to new
+users.
 
 ## Scope and assumptions
 

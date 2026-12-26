@@ -12,9 +12,9 @@ export default defineConfig({
 		],
 		env: {
 			ASSETS: bindings.assets(),
-			DB: bindings.d1({ name: "shopping-list-db" }),
+			DB: bindings.d1({ name: "shopping-list" }),
+			ADMIN_SETUP_TOKEN: bindings.secret(),
 			PASSWORD_PEPPER: bindings.secret(),
-			ADMIN_INITIAL_PASSWORD: bindings.secret(),
 		},
 	},
 });
