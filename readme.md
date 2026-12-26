@@ -9,8 +9,33 @@ Cloudflare, in Romanian (RO) and English (EN).
 - `npm install` installs dependencies.
 - `npm run dev` starts the local development server.
 - `npm run build` creates a Cloudflare Worker build.
+- `npm test` runs the authentication utility tests.
 - `npm run preview` previews the build locally.
 - `npm run deploy` builds and deploys the Worker.
+
+## Admin panel setup
+
+The admin panel is available at `/admin` and stores credentials in the D1
+`users` table. The table contains only `username` and `password`; password
+values use salted PBKDF2-SHA-256 hashes. `PASSWORD_PEPPER` is an additional
+random secret and must be at least 32 characters long. Never commit either
+secret.
+
+Apply `migrations/0001_admin_auth.sql` to the D1 database before using the
+panel. For example, after obtaining the database ID, apply migrations with
+`cf d1 migrations apply <database-id>` (add `--local` for a local D1 database).
+Configure `PASSWORD_PEPPER` and a unique `ADMIN_INITIAL_PASSWORD` of at least
+12 characters as Cloudflare Worker secrets. On the first request, the app
+creates the `admin` account only if the users table is empty. The first login
+must change both the username and password. Remove `ADMIN_INITIAL_PASSWORD`
+from the deployment after bootstrap.
+
+Administrators can create and disable primary accounts. A new account receives
+a cryptographically random temporary password, shown only in the creation
+response and requiring a password change on first use. Email delivery is not
+configured; share this one-time credential through a secure channel. Password
+recovery and primary-user sign-in screens are not included in this admin-panel
+milestone.
 
 ## Scope and assumptions
 

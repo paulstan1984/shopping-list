@@ -1,0 +1,410 @@
+---
+import { env as workerEnv } from 'cloudflare:workers';
+import {
+  ensureInitialAdmin,
+  getSession,
+  type AccountSession,
+  type WorkerEnv,
+} from '../lib/admin-auth';
+
+const lang = Astro.url.searchParams.get('lang') === 'en' ? 'en' : 'ro';
+const copy = {
+  ro: {
+    title: 'Administrare — Lista casei',
+    brand: 'LISTA CASEI',
+    heading: 'Panou de administrare',
+    login: 'Autentificare administrator',
+    username: 'Nume de utilizator',
+    password: 'Parolă',
+    signIn: 'Autentificare',
+    signOut: 'Deconectare',
+    accounts: 'Conturi principale',
+    createAccount: 'Creează cont principal',
+    create: 'Creează cont',
+    active: 'Activ',
+    disabled: 'Dezactivat',
+    disable: 'Dezactivează',
+    credentials: 'Schimbă numele de utilizator și parola',
+    currentPassword: 'Parola actuală',
+    newUsername: 'Noul nume de utilizator',
+    newPassword: 'Parola nouă (minimum 12 caractere)',
+    confirmPassword: 'Confirmă parola nouă',
+    save: 'Salvează datele',
+    mustChange: 'Schimbă numele de utilizator și parola înainte să continui.',
+    unchangedCredentials: 'Alege un nume de utilizator și o parolă diferite de cele inițiale.',
+    empty: 'Nu există conturi principale.',
+    setup: 'Administratorul inițial nu este configurat. Configurează secretele PASSWORD_PEPPER și ADMIN_INITIAL_PASSWORD (minimum 12 caractere), apoi aplică migrarea D1.',
+    error: 'Panoul de administrare nu este disponibil momentan. Verifică migrarea bazei de date și configurarea Cloudflare.',
+    noCsrf: 'Sesiune expirată. Autentifică-te din nou.',
+    loginFailed: 'Autentificare nereușită. Verifică datele sau încearcă din nou mai târziu.',
+    notAdmin: 'Acest cont nu are acces la panoul de administrare.',
+    credentialsUpdated: 'Datele au fost actualizate. Autentifică-te din nou.',
+    accountCreated: 'Contul a fost creat. Comunică datele temporare de activare utilizatorului printr-un canal sigur.',
+    badUsername: 'Numele trebuie să aibă 3–32 de caractere: litere, cifre, punct, cratimă sau underscore.',
+    badPassword: 'Parola trebuie să aibă cel puțin 12 caractere.',
+    genericError: 'Operația nu a putut fi finalizată. Verifică datele și încearcă din nou.',
+    activationPassword: 'Parolă temporară — se afișează o singură dată:',
+    loginLink: 'Mergi la administrare',
+    temporaryNotice: 'Trimiterea invitațiilor prin e-mail nu este configurată.',
+  },
+  en: {
+    title: 'Administration — Household List',
+    brand: 'HOUSEHOLD LIST',
+    heading: 'Administration panel',
+    login: 'Administrator sign in',
+    username: 'Username',
+    password: 'Password',
+    signIn: 'Sign in',
+    signOut: 'Sign out',
+    accounts: 'Primary accounts',
+    createAccount: 'Create primary account',
+    create: 'Create account',
+    active: 'Active',
+    disabled: 'Disabled',
+    disable: 'Disable',
+    credentials: 'Change username and password',
+    currentPassword: 'Current password',
+    newUsername: 'New username',
+    newPassword: 'New password (at least 12 characters)',
+    confirmPassword: 'Confirm new password',
+    save: 'Save credentials',
+    mustChange: 'Change the username and password before continuing.',
+    unchangedCredentials: 'Choose a username and password different from the initial credentials.',
+    empty: 'There are no primary accounts.',
+    setup: 'The initial administrator is not configured. Set PASSWORD_PEPPER and ADMIN_INITIAL_PASSWORD secrets (at least 12 characters), then apply the D1 migration.',
+    error: 'The administration panel is unavailable. Check the database migration and Cloudflare configuration.',
+    noCsrf: 'Your session expired. Sign in again.',
+    loginFailed: 'Sign in failed. Check your credentials or try again later.',
+    notAdmin: 'This account cannot access the administration panel.',
+    credentialsUpdated: 'Credentials updated. Sign in again.',
+    accountCreated: 'Account created. Share the temporary activation credentials with the user through a secure channel.',
+    badUsername: 'Use 3–32 characters: letters, numbers, dot, hyphen, or underscore.',
+    badPassword: 'Password must be at least 12 characters.',
+    genericError: 'The operation failed. Check the details and try again.',
+    activationPassword: 'Temporary password — shown only once:',
+    loginLink: 'Return to administration',
+    temporaryNotice: 'Email invitations are not configured.',
+  },
+}[lang];
+
+const env = workerEnv as unknown as WorkerEnv;
+let databaseReady = false;
+let session: AccountSession | null = null;
+let accountRows: { username: string; status: 'active' | 'disabled' }[] = [];
+let displayError = '';
+let temporaryNotice = '';
+let temporaryPassword = '';
+const statusMessage = Astro.url.searchParams.get('status');
+
+if (env?.DB) {
+  try {
+    if (!env.PASSWORD_PEPPER || env.PASSWORD_PEPPER.length < 32) {
+      displayError = copy.setup;
+    } else {
+      await ensureInitialAdmin(env.DB, env);
+      const admin = await env.DB.prepare(
+        "SELECT username FROM account_profiles WHERE role = 'admin' AND status = 'active' LIMIT 1",
+      ).first();
+      databaseReady = Boolean(admin);
+      if (!databaseReady) displayError = copy.setup;
+      session = await getSession(env.DB, Astro.request);
+      if (session?.role === 'admin') {
+        accountRows = (await env.DB.prepare(
+          "SELECT username, status FROM account_profiles WHERE role = 'primary' ORDER BY username",
+        ).all<{ username: string; status: 'active' | 'disabled' }>()).results;
+      } else if (session) {
+        session = null;
+        displayError = copy.notAdmin;
+      }
+    }
+  } catch {
+    displayError = copy.error;
+  }
+} else {
+  displayError = copy.setup;
+}
+
+if (!databaseReady && !displayError) displayError = copy.setup;
+if (statusMessage === 'credentials-updated') displayError = copy.credentialsUpdated;
+if (statusMessage === 'login-failed') displayError = copy.loginFailed;
+if (statusMessage === 'session-expired') displayError = copy.noCsrf;
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Content-Type-Options', 'nosniff');
+Astro.response.headers.set('X-Frame-Options', 'DENY');
+Astro.response.headers.set(
+  'Content-Security-Policy',
+  "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+);
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="theme-color" content="#f6f7f2" />
+    <title>{copy.title}</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="/">{copy.brand}</a>
+        <nav aria-label="Language">
+          <a href="/admin?lang=ro" lang="ro">RO</a>
+          <a href="/admin?lang=en" lang="en">EN</a>
+        </nav>
+      </header>
+
+      <section class="panel" aria-labelledby="page-heading">
+        <p class="eyebrow">{copy.brand}</p>
+        <h1 id="page-heading">{copy.heading}</h1>
+        {displayError && <p class="notice" role="status">{displayError}</p>}
+
+        {!session && databaseReady && (
+          <form action="/api/admin" method="post" class="card">
+            <h2>{copy.login}</h2>
+            <input type="hidden" name="action" value="login" />
+            <input type="hidden" name="lang" value={lang} />
+            <label>
+              {copy.username}
+              <input name="username" autocomplete="username" required maxlength="32" />
+            </label>
+            <label>
+              {copy.password}
+              <input name="password" type="password" autocomplete="current-password" required maxlength="1024" />
+            </label>
+            <button type="submit">{copy.signIn}</button>
+          </form>
+        )}
+
+        {session?.role === 'admin' && (
+          <>
+            <div class="account-heading">
+              <p>{session.username}</p>
+              <form action="/api/admin" method="post">
+                <input type="hidden" name="action" value="logout" />
+                <input type="hidden" name="csrf" value={session.csrf_token} />
+                <input type="hidden" name="lang" value={lang} />
+                <button class="secondary" type="submit">{copy.signOut}</button>
+              </form>
+            </div>
+
+            {session.must_change_password === 1 && (
+              <p class="notice" role="alert">{copy.mustChange}</p>
+            )}
+
+            <form action="/api/admin" method="post" class="card">
+              <h2>{copy.credentials}</h2>
+              <input type="hidden" name="action" value="change-credentials" />
+              <input type="hidden" name="csrf" value={session.csrf_token} />
+              <input type="hidden" name="lang" value={lang} />
+              <label>
+                {copy.currentPassword}
+                <input name="current_password" type="password" autocomplete="current-password" required maxlength="1024" />
+              </label>
+              <label>
+                {copy.newUsername}
+                <input name="new_username" autocomplete="username" required minlength="3" maxlength="32" value={session.username} />
+              </label>
+              <label>
+                {copy.newPassword}
+                <input name="new_password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024" />
+              </label>
+              <label>
+                {copy.confirmPassword}
+                <input name="confirm_password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024" />
+              </label>
+              <button type="submit">{copy.save}</button>
+            </form>
+
+            {session.must_change_password !== 1 && (
+              <>
+                <section class="card">
+                  <h2>{copy.createAccount}</h2>
+                  <p>{copy.temporaryNotice}</p>
+                  <form action="/api/admin" method="post">
+                    <input type="hidden" name="action" value="create-primary" />
+                    <input type="hidden" name="csrf" value={session.csrf_token} />
+                    <input type="hidden" name="lang" value={lang} />
+                    <label>
+                      {copy.username}
+                      <input name="username" autocomplete="off" required minlength="3" maxlength="32" />
+                    </label>
+                    <button type="submit">{copy.create}</button>
+                  </form>
+                </section>
+
+                <section class="card">
+                  <h2>{copy.accounts}</h2>
+                  {accountRows.length === 0 ? (
+                    <p>{copy.empty}</p>
+                  ) : (
+                    <ul class="accounts">
+                      {accountRows.map((account) => (
+                        <li>
+                          <span>{account.username} — {account.status === 'active' ? copy.active : copy.disabled}</span>
+                          {account.status === 'active' && (
+                            <form action="/api/admin" method="post">
+                              <input type="hidden" name="action" value="disable-primary" />
+                              <input type="hidden" name="username" value={account.username} />
+                              <input type="hidden" name="csrf" value={session!.csrf_token} />
+                              <input type="hidden" name="lang" value={lang} />
+                              <button class="secondary" type="submit">{copy.disable}</button>
+                            </form>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </>
+            )}
+          </>
+        )}
+      </section>
+    </main>
+  </body>
+</html>
+
+<style>
+  :global(*) {
+    box-sizing: border-box;
+  }
+
+  :global(body) {
+    margin: 0;
+    background: #f6f7f2;
+    color: #18372b;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  .shell {
+    width: min(100% - 2rem, 48rem);
+    margin: 0 auto;
+  }
+
+  .topbar,
+  .account-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 4.5rem;
+    border-bottom: 1px solid #dce3d9;
+  }
+
+  .brand,
+  nav a {
+    color: #18372b;
+    font-weight: 750;
+    text-decoration: none;
+  }
+
+  nav {
+    display: flex;
+    gap: 1rem;
+  }
+
+  .panel {
+    padding: 2.5rem 0 4rem;
+  }
+
+  .eyebrow {
+    color: #49745a;
+    font-size: 0.75rem;
+    font-weight: 750;
+    letter-spacing: 0.13em;
+  }
+
+  h1 {
+    margin: 0 0 1.5rem;
+    font-size: clamp(2rem, 8vw, 3rem);
+    letter-spacing: -0.05em;
+  }
+
+  h2 {
+    margin: 0 0 1rem;
+    font-size: 1.2rem;
+  }
+
+  .card {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.25rem;
+    padding: 1.25rem;
+    border: 1px solid #e0e6de;
+    border-radius: 1rem;
+    background: #fff;
+  }
+
+  label {
+    display: grid;
+    gap: 0.45rem;
+    font-weight: 650;
+  }
+
+  input {
+    width: 100%;
+    min-height: 2.9rem;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid #b9c8bc;
+    border-radius: 0.55rem;
+    color: inherit;
+    font: inherit;
+  }
+
+  button {
+    min-height: 2.9rem;
+    padding: 0.65rem 1rem;
+    border: 1px solid #246142;
+    border-radius: 0.6rem;
+    background: #246142;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .secondary {
+    border-color: #c9d6cb;
+    background: transparent;
+    color: #18372b;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible {
+    outline: 3px solid #4f9367;
+    outline-offset: 3px;
+  }
+
+  .notice {
+    padding: 0.85rem 1rem;
+    border-radius: 0.6rem;
+    background: #e9eee6;
+    line-height: 1.5;
+  }
+
+  .account-heading {
+    min-height: 3.5rem;
+  }
+
+  .accounts {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .accounts li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #e0e6de;
+  }
+</style>
