@@ -1,26 +1,90 @@
 ---
 const translations = {
   ro: {
-    title: 'Listele de cumpărături, împreună',
-    description: 'O listă de cumpărături simplă, comună pentru toată gospodăria.',
-    eyebrow: 'LISTA CASEI',
-    heading: 'Cumpărăturile casei, într-un singur loc.',
-    intro: 'Creează liste împreună cu familia și păstrează fiecare produs la îndemână.',
-    empty: 'Listele tale vor apărea aici.',
+    title: 'Lista casei — autentificare',
+    description: 'Autentifică-te pentru a accesa listele gospodăriei.',
+    brand: 'LISTA CASEI',
     language: 'English',
     languageLabel: 'Schimbă limba în engleză',
-    brandLabel: 'Lista casei — pagina principală',
+    signInTitle: 'Bine ai revenit.',
+    signInIntro: 'Conectează-te cu numele de utilizator și parola.',
+    username: 'Nume de utilizator',
+    password: 'Parolă',
+    signIn: 'Autentificare',
+    setupTitle: 'Configurează administratorul',
+    setupIntro: 'Creează primul cont de administrator folosind cheia de configurare.',
+    setupToken: 'Cheie de configurare',
+    createAdmin: 'Creează administratorul',
+    welcome: 'Bine ai venit',
+    adminRole: 'Administrator',
+    primaryRole: 'Utilizator',
+    subuserRole: 'Sub-utilizator',
+    accountIntro: 'Contul tău este pregătit.',
+    createAccountTitle: 'Adaugă un utilizator',
+    createPrimary: 'Creează un cont de utilizator',
+    createSubuser: 'Creează un sub-utilizator',
+    createAccountIntro: 'Alege un nume de utilizator și o parolă temporară pentru noul cont.',
+    accounts: 'Conturi create de tine',
+    emptyAccounts: 'Nu ai creat încă niciun cont.',
+    logout: 'Deconectare',
+    usernameHint: '3–32 caractere: litere, cifre, punct, cratimă sau underscore.',
+    passwordHint: 'Folosește cel puțin 12 caractere.',
+    saving: 'Se salvează…',
+    saved: 'Cont creat.',
+    error_invalid_credentials: 'Verifică numele de utilizator și parola. Parola trebuie să aibă cel puțin 12 caractere.',
+    error_invalid_request: 'Verifică datele introduse și încearcă din nou.',
+    error_setup_unavailable: 'Configurarea administratorului nu este disponibilă.',
+    error_too_many_attempts: 'Prea multe încercări. Încearcă din nou peste 15 minute.',
+    error_username_taken: 'Acest nume de utilizator este deja folosit.',
+    error_forbidden: 'Nu ai permisiunea de a gestiona conturi.',
+    error_unauthorized: 'Sesiunea a expirat. Autentifică-te din nou.',
+    error_generic: 'A apărut o eroare. Încearcă din nou.',
+    role_admin: 'Administrator',
+    role_primary: 'Utilizator',
+    role_subuser: 'Sub-utilizator',
   },
   en: {
-    title: 'Shared shopping lists',
-    description: 'A simple shopping list shared with your whole household.',
-    eyebrow: 'HOUSEHOLD LIST',
-    heading: 'Your household shopping, all in one place.',
-    intro: 'Make lists together and keep every item close at hand.',
-    empty: 'Your lists will appear here.',
+    title: 'Household list — sign in',
+    description: 'Sign in to access your household lists.',
+    brand: 'HOUSEHOLD LIST',
     language: 'Română',
-    languageLabel: 'Switch language to Romanian',
-    brandLabel: 'Household list — home',
+    languageLabel: 'Schimbă limba în română',
+    signInTitle: 'Welcome back.',
+    signInIntro: 'Sign in with your username and password.',
+    username: 'Username',
+    password: 'Password',
+    signIn: 'Sign in',
+    setupTitle: 'Set up the administrator',
+    setupIntro: 'Create the first administrator account with the setup key.',
+    setupToken: 'Setup key',
+    createAdmin: 'Create administrator',
+    welcome: 'Welcome',
+    adminRole: 'Administrator',
+    primaryRole: 'User',
+    subuserRole: 'Sub-user',
+    accountIntro: 'Your account is ready.',
+    createAccountTitle: 'Add a user',
+    createPrimary: 'Create a user account',
+    createSubuser: 'Create a sub-user',
+    createAccountIntro: 'Choose a username and temporary password for the new account.',
+    accounts: 'Accounts you created',
+    emptyAccounts: 'You have not created any accounts yet.',
+    logout: 'Sign out',
+    usernameHint: '3–32 characters: letters, numbers, dot, hyphen, or underscore.',
+    passwordHint: 'Use at least 12 characters.',
+    saving: 'Saving…',
+    saved: 'Account created.',
+    error_invalid_credentials: 'Check the username and password. Passwords must be at least 12 characters.',
+    error_invalid_request: 'Check your entries and try again.',
+    error_setup_unavailable: 'Administrator setup is not available.',
+    error_too_many_attempts: 'Too many attempts. Try again in 15 minutes.',
+    error_username_taken: 'That username is already in use.',
+    error_forbidden: 'You are not allowed to manage accounts.',
+    error_unauthorized: 'Your session expired. Please sign in again.',
+    error_generic: 'Something went wrong. Please try again.',
+    role_admin: 'Administrator',
+    role_primary: 'User',
+    role_subuser: 'Sub-user',
   },
 };
 ---
@@ -29,7 +93,7 @@ const translations = {
 <html lang="ro">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f6f7f2" />
     <meta name="description" content={translations.ro.description} />
     <title>{translations.ro.title}</title>
@@ -37,9 +101,9 @@ const translations = {
   <body>
     <main class="shell">
       <header class="topbar">
-        <a class="brand" href="/" aria-label={translations.ro.brandLabel}>
+        <a class="brand" href="/" aria-label={translations.ro.brand}>
           <span class="brand-mark" aria-hidden="true">✓</span>
-          <span data-copy="eyebrow">{translations.ro.eyebrow}</span>
+          <span data-copy="brand">{translations.ro.brand}</span>
         </a>
         <button
           class="language-switch"
@@ -49,55 +113,274 @@ const translations = {
         >{translations.ro.language}</button>
       </header>
 
-      <section class="welcome" aria-labelledby="welcome-title">
+      <section class="auth-layout" id="auth-view" aria-labelledby="sign-in-title">
         <div class="welcome-copy">
-          <p class="eyebrow" data-copy="eyebrow">{translations.ro.eyebrow}</p>
-          <h1 id="welcome-title" data-copy="heading">{translations.ro.heading}</h1>
-          <p class="intro" data-copy="intro">{translations.ro.intro}</p>
+          <p class="eyebrow" data-copy="brand">{translations.ro.brand}</p>
+          <h1 id="sign-in-title" data-copy="signInTitle">{translations.ro.signInTitle}</h1>
+          <p class="intro" data-copy="signInIntro">{translations.ro.signInIntro}</p>
         </div>
-        <div class="list-card" aria-live="polite">
-          <div class="card-heading">
-            <span class="list-icon" aria-hidden="true">☷</span>
-            <span data-copy="eyebrow">{translations.ro.eyebrow}</span>
+
+        <div class="form-card">
+          <form id="login-form">
+            <label for="login-username" data-copy="username">{translations.ro.username}</label>
+            <input id="login-username" name="username" autocomplete="username" minlength="3" maxlength="32" required />
+            <label for="login-password" data-copy="password">{translations.ro.password}</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="256" required />
+            <button class="primary-button" type="submit" data-copy="signIn">{translations.ro.signIn}</button>
+          </form>
+          <p class="message" id="auth-message" role="status" aria-live="polite"></p>
+
+          <section class="setup" id="setup-panel" hidden aria-labelledby="setup-title">
+            <h2 id="setup-title" data-copy="setupTitle">{translations.ro.setupTitle}</h2>
+            <p data-copy="setupIntro">{translations.ro.setupIntro}</p>
+            <form id="setup-form">
+              <label for="setup-token" data-copy="setupToken">{translations.ro.setupToken}</label>
+              <input id="setup-token" name="setupToken" type="password" autocomplete="off" minlength="32" required />
+              <label for="setup-username" data-copy="username">{translations.ro.username}</label>
+              <input id="setup-username" name="username" autocomplete="username" minlength="3" maxlength="32" required />
+              <label for="setup-password" data-copy="password">{translations.ro.password}</label>
+              <input id="setup-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required />
+              <button class="secondary-button" type="submit" data-copy="createAdmin">{translations.ro.createAdmin}</button>
+            </form>
+          </section>
+        </div>
+      </section>
+
+      <section class="dashboard" id="dashboard-view" hidden aria-labelledby="dashboard-title">
+        <div class="dashboard-heading">
+          <div>
+            <p class="eyebrow" id="role-label"></p>
+            <h1 id="dashboard-title"></h1>
+            <p class="intro" data-copy="accountIntro">{translations.ro.accountIntro}</p>
           </div>
-          <p class="empty-state" data-copy="empty">{translations.ro.empty}</p>
+          <button class="secondary-button logout-button" id="logout-button" type="button" data-copy="logout">
+            {translations.ro.logout}
+          </button>
         </div>
+
+        <section class="account-grid">
+          <article class="form-card" id="create-account-card" hidden>
+            <h2 data-copy="createAccountTitle">{translations.ro.createAccountTitle}</h2>
+            <p class="muted" data-copy="createAccountIntro">{translations.ro.createAccountIntro}</p>
+            <form id="create-account-form">
+              <label for="new-username" data-copy="username">{translations.ro.username}</label>
+              <input id="new-username" name="username" autocomplete="off" minlength="3" maxlength="32" required />
+              <small data-copy="usernameHint">{translations.ro.usernameHint}</small>
+              <label for="new-password" data-copy="password">{translations.ro.password}</label>
+              <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required />
+              <small data-copy="passwordHint">{translations.ro.passwordHint}</small>
+              <button class="primary-button" id="create-account-button" type="submit">
+                {translations.ro.createSubuser}
+              </button>
+            </form>
+            <p class="message" id="account-message" role="status" aria-live="polite"></p>
+          </article>
+
+          <article class="form-card account-list" id="accounts-card" hidden>
+            <h2 data-copy="accounts">{translations.ro.accounts}</h2>
+            <p class="empty-state" id="accounts-empty" data-copy="emptyAccounts">{translations.ro.emptyAccounts}</p>
+            <ul id="accounts-list" aria-live="polite"></ul>
+          </article>
+        </section>
       </section>
     </main>
 
     <script define:vars={{ translations }}>
+      const authView = document.querySelector('#auth-view');
+      const dashboardView = document.querySelector('#dashboard-view');
+      const authMessage = document.querySelector('#auth-message');
+      const accountMessage = document.querySelector('#account-message');
       const switcher = document.querySelector('.language-switch');
       const metaDescription = document.querySelector('meta[name="description"]');
+      let locale = 'ro';
+      let currentUser = null;
+      let csrfToken = '';
 
-      function setLanguage(language) {
-        const copy = translations[language];
-        document.documentElement.lang = language;
-        document.title = copy.title;
-        metaDescription.setAttribute('content', copy.description);
+      function copy() {
+        return translations[locale];
+      }
+
+      function getCsrfCookie() {
+        const entry = document.cookie.split('; ').find((part) => part.startsWith('shopping-csrf='));
+        return entry ? decodeURIComponent(entry.slice('shopping-csrf='.length)) : '';
+      }
+
+      function setMessage(element, message = '') {
+        element.textContent = message;
+      }
+
+      function errorMessage(error) {
+        return copy()[`error_${error}`] || copy().error_generic;
+      }
+
+      function setLanguage(nextLocale, persist = true) {
+        locale = nextLocale === 'en' ? 'en' : 'ro';
+        const text = copy();
+        document.documentElement.lang = locale;
+        document.title = text.title;
+        metaDescription.setAttribute('content', text.description);
         document.querySelectorAll('[data-copy]').forEach((element) => {
           const key = element.getAttribute('data-copy');
-          element.textContent = copy[key];
+          element.textContent = text[key];
         });
-        switcher.setAttribute('aria-label', copy.languageLabel);
-        document.querySelector('.brand').setAttribute('aria-label', copy.brandLabel);
+        switcher.setAttribute('aria-label', text.languageLabel);
+        document.querySelector('.brand').setAttribute('aria-label', text.brand);
+        if (currentUser) {
+          document.querySelector('#dashboard-title').textContent = `${text.welcome}, ${currentUser.username}`;
+          document.querySelector('#role-label').textContent = text[`role_${currentUser.role}`];
+          const createButton = document.querySelector('#create-account-button');
+          if (createButton) createButton.textContent = currentUser.role === 'admin' ? text.createPrimary : text.createSubuser;
+        }
         try {
-          localStorage.setItem('shopping-list-locale', language);
+          localStorage.setItem('shopping-list-locale', locale);
         } catch {
-          // The language switch still works when storage is unavailable.
+          // The language switch works when browser storage is unavailable.
+        }
+        if (persist && currentUser && csrfToken) {
+          fetch('/api/auth/session', {
+            method: 'PATCH',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+            body: JSON.stringify({ locale }),
+          }).catch(() => {});
         }
       }
 
+      function showDashboard(user) {
+        currentUser = user;
+        csrfToken = getCsrfCookie() || csrfToken;
+        authView.hidden = true;
+        dashboardView.hidden = false;
+        setMessage(authMessage);
+        document.querySelector('#dashboard-title').textContent = `${copy().welcome}, ${user.username}`;
+        document.querySelector('#role-label').textContent = copy()[`role_${user.role}`];
+        if (user.locale === 'en' || user.locale === 'ro') setLanguage(user.locale, false);
+
+        const canManageAccounts = user.role === 'admin' || user.role === 'primary';
+        document.querySelector('#create-account-card').hidden = !canManageAccounts;
+        document.querySelector('#accounts-card').hidden = !canManageAccounts;
+        if (canManageAccounts) loadAccounts();
+        const createButton = document.querySelector('#create-account-button');
+        if (createButton) createButton.textContent = user.role === 'admin' ? copy().createPrimary : copy().createSubuser;
+      }
+
+      async function loadAccounts() {
+        try {
+          const response = await fetch('/api/users', { credentials: 'same-origin' });
+          if (!response.ok) throw new Error(response.status === 403 ? 'forbidden' : 'generic');
+          const { users } = await response.json();
+          const list = document.querySelector('#accounts-list');
+          list.replaceChildren();
+          for (const account of users) {
+            const item = document.createElement('li');
+            const username = document.createElement('span');
+            username.textContent = account.username;
+            const role = document.createElement('span');
+            role.className = 'role-pill';
+            role.textContent = copy()[`role_${account.role}`];
+            item.append(username, role);
+            list.append(item);
+          }
+          document.querySelector('#accounts-empty').hidden = users.length > 0;
+        } catch (error) {
+          setMessage(accountMessage, errorMessage(error.message));
+        }
+      }
+
+      async function postForm(url, form, extra = {}) {
+        const values = Object.fromEntries(new FormData(form));
+        const response = await fetch(url, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', ...extra },
+          body: JSON.stringify(values),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'generic');
+        return result;
+      }
+
+      document.querySelector('#login-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        setMessage(authMessage, copy().saving);
+        try {
+          const result = await postForm('/api/auth/login', event.currentTarget);
+          csrfToken = result.csrfToken;
+          showDashboard(result.user);
+        } catch (error) {
+          setMessage(authMessage, errorMessage(error.message));
+        }
+      });
+
+      document.querySelector('#setup-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        setMessage(authMessage, copy().saving);
+        try {
+          const result = await postForm('/api/auth/setup', event.currentTarget);
+          csrfToken = result.csrfToken;
+          showDashboard(result.user);
+        } catch (error) {
+          setMessage(authMessage, errorMessage(error.message));
+        }
+      });
+
+      document.querySelector('#create-account-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        setMessage(accountMessage, copy().saving);
+        const button = document.querySelector('#create-account-button');
+        button.disabled = true;
+        try {
+          await postForm('/api/users', event.currentTarget, { 'X-CSRF-Token': csrfToken });
+          event.currentTarget.reset();
+          setMessage(accountMessage, copy().saved);
+          await loadAccounts();
+        } catch (error) {
+          setMessage(accountMessage, errorMessage(error.message));
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      document.querySelector('#logout-button').addEventListener('click', async () => {
+        try {
+          await fetch('/api/auth/session', {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: { 'X-CSRF-Token': csrfToken },
+          });
+        } finally {
+          currentUser = null;
+          csrfToken = '';
+          dashboardView.hidden = true;
+          authView.hidden = false;
+          document.querySelector('#login-form').reset();
+        }
+      });
+
       switcher.addEventListener('click', () => {
-        const nextLanguage = document.documentElement.lang === 'ro' ? 'en' : 'ro';
-        setLanguage(nextLanguage);
+        setLanguage(locale === 'ro' ? 'en' : 'ro');
       });
 
       try {
-        const savedLanguage = localStorage.getItem('shopping-list-locale');
-        if (savedLanguage === 'en') setLanguage(savedLanguage);
+        const savedLocale = localStorage.getItem('shopping-list-locale');
+        if (savedLocale === 'en') setLanguage('en', false);
       } catch {
-        // Romanian remains the default when storage is unavailable.
+        // Romanian remains the default when browser storage is unavailable.
       }
+
+      fetch('/api/auth/setup')
+        .then((response) => response.json())
+        .then(({ available }) => {
+          document.querySelector('#setup-panel').hidden = !available;
+        })
+        .catch(() => {});
+
+      fetch('/api/auth/session', { credentials: 'same-origin' })
+        .then((response) => response.ok ? response.json() : null)
+        .then((result) => {
+          if (result?.user) showDashboard(result.user);
+        })
+        .catch(() => {});
     </script>
   </body>
 </html>
@@ -108,15 +391,23 @@ const translations = {
   }
 
   :global(body) {
+    min-height: 100vh;
     margin: 0;
+    padding-bottom: env(safe-area-inset-bottom);
     background: #f6f7f2;
     color: #18372b;
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
 
+  button,
+  input {
+    font: inherit;
+  }
+
   .shell {
     width: min(100% - 2rem, 68rem);
     margin: 0 auto;
+    padding-top: env(safe-area-inset-top);
   }
 
   .topbar {
@@ -143,8 +434,7 @@ const translations = {
     text-decoration: none;
   }
 
-  .brand-mark,
-  .list-icon {
+  .brand-mark {
     display: grid;
     width: 2rem;
     height: 2rem;
@@ -154,16 +444,22 @@ const translations = {
     color: #246142;
   }
 
-  .language-switch {
-    min-height: 2.75rem;
-    padding: 0.5rem 0.85rem;
-    border: 1px solid #c9d6cb;
-    border-radius: 999px;
-    background: transparent;
+  .language-switch,
+  .primary-button,
+  .secondary-button {
+    min-height: 2.9rem;
+    border-radius: 0.7rem;
     cursor: pointer;
   }
 
-  .language-switch:hover {
+  .language-switch {
+    padding: 0.5rem 0.85rem;
+    border: 1px solid #c9d6cb;
+    background: transparent;
+  }
+
+  .language-switch:hover,
+  .secondary-button:hover {
     background: #e9eee6;
   }
 
@@ -172,18 +468,23 @@ const translations = {
     outline-offset: 3px;
   }
 
-  .welcome {
+  .auth-layout,
+  .dashboard {
+    padding: clamp(2.5rem, 9vw, 6.5rem) 0;
+  }
+
+  .auth-layout {
     display: grid;
     gap: 2rem;
-    padding: clamp(3.5rem, 11vw, 7rem) 0;
+    align-items: start;
   }
 
   .welcome-copy {
-    max-width: 39rem;
+    max-width: 36rem;
   }
 
   .eyebrow {
-    margin: 0 0 1rem;
+    margin: 0 0 0.8rem;
     color: #49745a;
     font-size: 0.75rem;
     font-weight: 750;
@@ -191,57 +492,194 @@ const translations = {
   }
 
   h1 {
-    max-width: 11ch;
     margin: 0;
-    font-size: clamp(2.6rem, 11vw, 5.6rem);
+    font-size: clamp(2.5rem, 10vw, 4.5rem);
     font-weight: 680;
-    letter-spacing: -0.065em;
-    line-height: 0.98;
+    letter-spacing: -0.06em;
+    line-height: 1;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    letter-spacing: -0.025em;
+  }
+
+  .intro,
+  .muted {
+    color: #52675a;
+    line-height: 1.6;
   }
 
   .intro {
     max-width: 31rem;
-    margin: 1.4rem 0 0;
-    color: #52675a;
-    font-size: clamp(1rem, 2.5vw, 1.2rem);
-    line-height: 1.65;
+    margin: 1.2rem 0 0;
+    font-size: 1.05rem;
   }
 
-  .list-card {
-    align-self: end;
-    min-height: 10rem;
-    padding: 1.25rem;
+  .form-card {
+    padding: clamp(1.2rem, 5vw, 1.75rem);
     border: 1px solid #e0e6de;
     border-radius: 1rem;
     background: #fff;
     box-shadow: 0 1.25rem 3rem #18372b0b;
   }
 
-  .card-heading {
+  form {
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  label {
+    margin-top: 0.65rem;
+    font-size: 0.9rem;
+    font-weight: 650;
+  }
+
+  input {
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid #c9d6cb;
+    border-radius: 0.55rem;
+    background: #fff;
+    color: inherit;
+  }
+
+  input:focus {
+    border-color: #4f9367;
+  }
+
+  small {
+    color: #68796e;
+    line-height: 1.45;
+  }
+
+  .primary-button,
+  .secondary-button {
+    padding: 0.65rem 1rem;
+    font-weight: 650;
+  }
+
+  .primary-button {
+    margin-top: 0.75rem;
+    border: 1px solid #246142;
+    background: #246142;
+    color: #fff;
+  }
+
+  .primary-button:hover {
+    background: #1b5035;
+  }
+
+  .primary-button:disabled {
+    cursor: wait;
+    opacity: 0.7;
+  }
+
+  .secondary-button {
+    border: 1px solid #c9d6cb;
+    background: transparent;
+    color: inherit;
+  }
+
+  .message {
+    min-height: 1.5rem;
+    margin: 0.85rem 0 0;
+    color: #8a382b;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+
+  .setup {
+    margin-top: 1.2rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid #e0e6de;
+  }
+
+  .setup p {
+    color: #52675a;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+
+  .dashboard-heading {
     display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .dashboard-heading h1 {
+    overflow-wrap: anywhere;
+  }
+
+  .logout-button {
+    flex: 0 0 auto;
+  }
+
+  .account-grid {
+    display: grid;
+    gap: 1rem;
+    margin-top: 2rem;
+  }
+
+  .account-grid .muted {
+    margin: 0.6rem 0 1rem;
+    font-size: 0.9rem;
+  }
+
+  .account-list ul {
+    display: grid;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .account-list li {
+    display: flex;
+    min-height: 3rem;
     gap: 0.7rem;
     align-items: center;
-    color: #49745a;
+    justify-content: space-between;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #edf0eb;
+    overflow-wrap: anywhere;
+  }
+
+  .role-pill {
+    flex: 0 0 auto;
+    padding: 0.25rem 0.55rem;
+    border-radius: 999px;
+    background: #edf4ed;
+    color: #366449;
     font-size: 0.75rem;
-    font-weight: 750;
-    letter-spacing: 0.08em;
+    font-weight: 650;
   }
 
   .empty-state {
-    margin: 1.2rem 0 0;
     color: #68796e;
+    line-height: 1.5;
+  }
+
+  [hidden] {
+    display: none !important;
   }
 
   @media (min-width: 48rem) {
-    .welcome {
+    .auth-layout {
       grid-template-columns: 1.1fr 0.9fr;
       gap: 4rem;
-      align-items: end;
-      padding-top: 9rem;
+      align-items: center;
     }
 
-    .list-card {
-      margin-bottom: 0.35rem;
+    .dashboard-heading {
+      align-items: center;
+    }
+
+    .account-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 </style>

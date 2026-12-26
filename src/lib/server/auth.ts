@@ -67,6 +67,10 @@ export async function createSession(user: User): Promise<Response> {
     'Cache-Control': 'no-store',
     'Set-Cookie': `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_DURATION_SECONDS}`,
   });
+  headers.append(
+    'Set-Cookie',
+    `shopping-csrf=${csrfToken}; Path=/; Secure; SameSite=Strict; Max-Age=${SESSION_DURATION_SECONDS}`,
+  );
   return Response.json({ user, csrfToken }, { headers });
 }
 
