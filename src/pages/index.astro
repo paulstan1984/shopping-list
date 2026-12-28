@@ -52,9 +52,10 @@ const translations = {
     role_primary: 'Utilizator',
     role_subuser: 'Sub-utilizator',
     lists: 'Listele gospodăriei', listName: 'Numele listei', createList: 'Creează lista',
-    noLists: 'Nu există liste încă.', products: 'Produse', productName: 'Numele produsului',
+    noLists: 'Nu există liste încă. Creează prima listă pentru a începe.', chooseList: 'Alege o listă pentru a vedea produsele.',
+    products: 'Produse', productName: 'Numele produsului',
     quantity: 'Cantitate', unit: 'Unitate (opțional)', addProduct: 'Adaugă produsul',
-    noProducts: 'Nu există produse în această listă.', unboughtOnly: 'Doar produse necumpărate',
+    noProducts: 'Nu există produse în această listă.', noUnboughtProducts: 'Nu există produse necumpărate.', unboughtOnly: 'Doar produse necumpărate',
     renameList: 'Redenumește lista', deleteList: 'Șterge lista', confirmDelete: 'Ștergi această listă?',
     bought: 'Cumpărat', saveProduct: 'Salvează', removeProduct: 'Șterge',
     moveUp: 'Mută mai sus', moveDown: 'Mută mai jos', drag: 'Trage pentru reordonare',
@@ -114,9 +115,10 @@ const translations = {
     role_primary: 'User',
     role_subuser: 'Sub-user',
     lists: 'Household lists', listName: 'List name', createList: 'Create list',
-    noLists: 'There are no lists yet.', products: 'Products', productName: 'Product name',
+    noLists: 'There are no lists yet. Create your first list to get started.', chooseList: 'Choose a list to see its products.',
+    products: 'Products', productName: 'Product name',
     quantity: 'Quantity', unit: 'Unit (optional)', addProduct: 'Add product',
-    noProducts: 'There are no products in this list.', unboughtOnly: 'Unbought only',
+    noProducts: 'There are no products in this list.', noUnboughtProducts: 'There are no unbought products.', unboughtOnly: 'Unbought only',
     renameList: 'Rename list', deleteList: 'Delete list', confirmDelete: 'Delete this list?',
     bought: 'Bought', saveProduct: 'Save', removeProduct: 'Remove',
     moveUp: 'Move up', moveDown: 'Move down', drag: 'Drag to reorder',
@@ -203,8 +205,9 @@ const translations = {
             <input id="new-list-name" name="name" maxlength="120" required />
             <button class="primary-button" type="submit" data-copy="createList">{translations.ro.createList}</button>
           </form>
-          <p id="lists-empty" data-copy="noLists">{translations.ro.noLists}</p>
-          <div id="list-directory"></div>
+          <p class="empty-state" id="lists-empty" data-copy="noLists">{translations.ro.noLists}</p>
+          <div id="list-directory" aria-label={translations.ro.lists}></div>
+          <p class="empty-state" id="choose-list" hidden data-copy="chooseList">{translations.ro.chooseList}</p>
           <p class="message" id="list-message" role="status" aria-live="polite"></p>
           <section id="selected-list" hidden aria-label={translations.ro.products}>
             <form id="rename-list-form">
@@ -227,7 +230,7 @@ const translations = {
               <button class="primary-button" type="submit" data-copy="addProduct">{translations.ro.addProduct}</button>
             </form>
             <label class="filter-label"><input id="unbought-only" type="checkbox" /> <span data-copy="unboughtOnly">{translations.ro.unboughtOnly}</span></label>
-            <p id="products-empty" data-copy="noProducts">{translations.ro.noProducts}</p>
+            <p class="empty-state" id="products-empty" data-copy="noProducts">{translations.ro.noProducts}</p>
             <ul id="products-list"></ul>
           </section>
         </section>
@@ -326,6 +329,9 @@ const translations = {
         });
         document.querySelectorAll('.account-status-pill').forEach((element) => {
           element.textContent = text.disabled;
+        });
+        document.querySelectorAll('[data-disable-account]').forEach((element) => {
+          element.textContent = text.disableAccount;
         });
         [authMessage, accountMessage, document.querySelector('#list-message')].forEach((element) => {
           element.textContent = text[element.dataset.messageKey] || element.dataset.messageKey || '';
@@ -458,6 +464,8 @@ const translations = {
         const directory = document.querySelector('#list-directory');
         directory.replaceChildren();
         document.querySelector('#lists-empty').hidden = lists.length > 0;
+        document.querySelector('#choose-list').hidden = lists.length === 0 || !!selectedList;
+        directory.setAttribute('aria-label', copy().lists);
         for (const list of lists) {
           const button = document.createElement('button');
           button.type = 'button';
@@ -476,8 +484,12 @@ const translations = {
         panel.setAttribute('aria-label', copy().products);
         if (!selectedList) return;
         document.querySelector('#selected-list-name').value = selectedList.name;
-        const visible = selectedList.items.filter((item) => !document.querySelector('#unbought-only').checked || !item.bought);
-        document.querySelector('#products-empty').hidden = visible.length > 0;
+        const unboughtOnly = document.querySelector('#unbought-only').checked;
+        const visible = selectedList.items.filter((item) => !unboughtOnly || !item.bought);
+        const productsEmpty = document.querySelector('#products-empty');
+        productsEmpty.hidden = visible.length > 0;
+        productsEmpty.dataset.copy = unboughtOnly && selectedList.items.length ? 'noUnboughtProducts' : 'noProducts';
+        productsEmpty.textContent = copy()[productsEmpty.dataset.copy];
         const container = document.querySelector('#products-list');
         container.replaceChildren();
         for (const item of visible) {
@@ -1054,6 +1066,7 @@ const translations = {
     gap: 1rem;
     align-items: flex-start;
     justify-content: space-between;
+    margin-bottom: 2rem;
   }
 
   .dashboard-heading h1 {
@@ -1107,6 +1120,196 @@ const translations = {
   .empty-state {
     color: #68796e;
     line-height: 1.5;
+  }
+
+  /* shadcn-inspired cards and controls, including client-rendered elements. */
+  .shopping-lists,
+  .admin-credentials,
+  .account-grid .form-card {
+    border-color: #dce5dd;
+    box-shadow: 0 1px 3px #18372b0d, 0 12px 30px #18372b08;
+  }
+
+  .shopping-lists h2,
+  .account-grid h2,
+  .admin-credentials h2 {
+    font-size: 1.2rem;
+    line-height: 1.35;
+  }
+
+  #create-list-form,
+  #add-product-form,
+  #rename-list-form {
+    margin-top: 1rem;
+  }
+
+  #list-directory {
+    margin-top: 1.25rem;
+  }
+
+  #list-directory :global(button),
+  #products-list :global(button),
+  #accounts-list :global(button) {
+    min-height: 2.9rem;
+    padding: .65rem 1rem;
+    border: 1px solid #c9d6cb;
+    border-radius: .7rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+  }
+
+  #list-directory :global(button:hover),
+  #products-list :global(button:hover:not(:disabled)),
+  #accounts-list :global(button:hover:not(:disabled)) {
+    background: #e9eee6;
+  }
+
+  #list-directory :global(button[aria-pressed="true"]) {
+    border-color: #246142;
+    background: #246142;
+    color: #fff;
+  }
+
+  #products-list :global(button:disabled),
+  #accounts-list :global(button:disabled) {
+    cursor: not-allowed;
+    opacity: .5;
+  }
+
+  #list-directory :global(button:focus-visible),
+  #products-list :global(:focus-visible),
+  #accounts-list :global(:focus-visible) {
+    outline: 3px solid #4f9367;
+    outline-offset: 3px;
+  }
+
+  #selected-list {
+    padding-top: 1.5rem;
+    border-top: 1px solid #dce5dd;
+  }
+
+  #selected-list > h2 {
+    margin-top: 2rem;
+  }
+
+  #delete-list {
+    color: #a23c31;
+  }
+
+  #products-list {
+    display: grid;
+    gap: .75rem;
+    margin: 1rem 0 0;
+  }
+
+  #products-list :global(li) {
+    padding: 1rem;
+    border: 1px solid #dce5dd;
+    border-radius: .75rem;
+    background: #fafcf9;
+  }
+
+  #products-list :global(form) {
+    display: grid;
+    gap: .65rem;
+  }
+
+  #products-list :global(label) {
+    display: grid;
+    gap: .4rem;
+    margin: 0;
+    font-size: .9rem;
+    font-weight: 650;
+  }
+
+  #products-list :global(input:not([type="checkbox"])) {
+    width: 100%;
+    min-width: 0;
+    min-height: 3rem;
+    padding: .65rem .8rem;
+    border: 1px solid #c9d6cb;
+    border-radius: .55rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+  }
+
+  #products-list :global(.filter-label) {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin: .25rem 0;
+  }
+
+  #products-list :global(.filter-label input) {
+    width: 1.3rem;
+    height: 1.3rem;
+    margin: 0;
+    accent-color: #246142;
+  }
+
+  #products-list :global(.list-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+  }
+
+  #products-list :global(button[draggable="true"]) {
+    touch-action: none;
+    cursor: grab;
+  }
+
+  #accounts-list :global(li) {
+    display: flex;
+    flex-wrap: wrap;
+    min-height: 3rem;
+    gap: .7rem;
+    align-items: center;
+    padding: .75rem 0;
+    border-bottom: 1px solid #edf0eb;
+    overflow-wrap: anywhere;
+  }
+
+  #accounts-list :global(li > span:first-child) {
+    flex: 1 1 6rem;
+  }
+
+  #accounts-list :global(.role-pill) {
+    padding: .25rem .55rem;
+    border-radius: 999px;
+    background: #edf4ed;
+    color: #366449;
+    font-size: .75rem;
+    font-weight: 650;
+  }
+
+  .filter-label input {
+    accent-color: #246142;
+  }
+
+  @media (max-width: 35rem) {
+    .dashboard-heading {
+      flex-direction: column;
+    }
+
+    .dashboard-heading h1 {
+      font-size: 2.5rem;
+    }
+  }
+
+  @media (min-width: 48rem) {
+    #products-list :global(form) {
+      grid-template-columns: minmax(0, 2fr) minmax(6rem, 1fr) minmax(6rem, 1fr);
+      align-items: end;
+    }
+
+    #products-list :global(.filter-label),
+    #products-list :global(.list-actions) {
+      grid-column: 1 / -1;
+    }
   }
 
   [hidden] {
