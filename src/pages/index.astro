@@ -60,6 +60,7 @@ const translations = {
     bought: 'Cumpărat', saveProduct: 'Salvează', removeProduct: 'Șterge',
     moveUp: 'Mută mai sus', moveDown: 'Mută mai jos', drag: 'Trage pentru reordonare',
     refreshList: 'Reîncarcă lista', listSaved: 'Salvat.',
+    shoppingMode: 'Mod cumpărături', backToList: 'Înapoi la listă',
     error_conflict: 'Lista s-a schimbat. Reîncarcă lista și încearcă din nou.',
     error_not_found: 'Lista nu mai este disponibilă.',
   },
@@ -123,6 +124,7 @@ const translations = {
     bought: 'Bought', saveProduct: 'Save', removeProduct: 'Remove',
     moveUp: 'Move up', moveDown: 'Move down', drag: 'Drag to reorder',
     refreshList: 'Reload list', listSaved: 'Saved.',
+    shoppingMode: 'Shopping mode', backToList: 'Back to list',
     error_conflict: 'The list has changed. Reload the list and try again.',
     error_not_found: 'This list is no longer available.',
   },
@@ -216,6 +218,7 @@ const translations = {
               <button class="secondary-button" type="submit" data-copy="renameList">{translations.ro.renameList}</button>
             </form>
             <div class="list-actions">
+              <button class="secondary-button" id="open-shopping" type="button" data-copy="shoppingMode">{translations.ro.shoppingMode}</button>
               <button class="secondary-button" id="refresh-list" type="button" data-copy="refreshList">{translations.ro.refreshList}</button>
               <button class="secondary-button" id="delete-list" type="button" data-copy="deleteList">{translations.ro.deleteList}</button>
             </div>
@@ -275,6 +278,17 @@ const translations = {
           </article>
         </section>
       </section>
+
+      <section class="form-card shopping-view" id="shopping-view" hidden aria-labelledby="shopping-title">
+        <button class="secondary-button" id="close-shopping" type="button" data-copy="backToList">{translations.ro.backToList}</button>
+        <h1 id="shopping-title"></h1>
+        <label class="filter-label"><input id="shopping-unbought-only" type="checkbox" /> <span data-copy="unboughtOnly">{translations.ro.unboughtOnly}</span></label>
+        <p class="message" id="shopping-message" role="status" aria-live="polite"></p>
+        <button class="secondary-button" id="shopping-refresh" type="button" hidden data-copy="refreshList">{translations.ro.refreshList}</button>
+        <p class="empty-state" id="shopping-empty"></p>
+        <ul id="shopping-products"></ul>
+      </section>
+
     </main>
 
     <script define:vars={{ translations }}>
@@ -292,6 +306,7 @@ const translations = {
       let draggingId = null;
       let listMutationPending = false;
       let listSession = 0;
+      let shoppingMode = false;
 
       function copy() {
         return translations[locale];
@@ -305,6 +320,12 @@ const translations = {
       function setMessage(element, message = '') {
         element.dataset.messageKey = message;
         element.textContent = copy()[message] || message;
+        if (element.id === 'list-message') {
+          const shoppingMessage = document.querySelector('#shopping-message');
+          shoppingMessage.dataset.messageKey = message;
+          shoppingMessage.textContent = element.textContent;
+          document.querySelector('#shopping-refresh').hidden = message !== 'error_conflict' && message !== 'error_not_found';
+        }
       }
 
       function errorMessage(error) {
@@ -333,7 +354,7 @@ const translations = {
         document.querySelectorAll('[data-disable-account]').forEach((element) => {
           element.textContent = text.disableAccount;
         });
-        [authMessage, accountMessage, document.querySelector('#list-message')].forEach((element) => {
+        [authMessage, accountMessage, document.querySelector('#list-message'), document.querySelector('#shopping-message')].forEach((element) => {
           element.textContent = text[element.dataset.messageKey] || element.dataset.messageKey || '';
         });
         if (currentUser) {
@@ -454,6 +475,7 @@ const translations = {
           lists = result.lists;
           if (selectedList) selectedList = lists.find((list) => list.id === selectedList.id) || null;
           renderLists();
+          if (listMessage.dataset.messageKey === 'error_conflict' || listMessage.dataset.messageKey === 'error_not_found') setMessage(listMessage);
         } catch (error) {
           if (session !== listSession) return;
           setMessage(listMessage, errorMessage(error.message));
@@ -482,7 +504,11 @@ const translations = {
         const panel = document.querySelector('#selected-list');
         panel.hidden = !selectedList;
         panel.setAttribute('aria-label', copy().products);
-        if (!selectedList) return;
+        if (!selectedList) {
+          if (shoppingMode) setShoppingMode(false);
+          return;
+        }
+        renderShopping();
         document.querySelector('#selected-list-name').value = selectedList.name;
         const unboughtOnly = document.querySelector('#unbought-only').checked;
         const visible = selectedList.items.filter((item) => !unboughtOnly || !item.bought);
@@ -513,15 +539,7 @@ const translations = {
           field(copy().unit, 'unit', item.unit, 40);
           const checkLabel = document.createElement('label');
           checkLabel.className = 'filter-label';
-          const check = document.createElement('input');
-          check.type = 'checkbox';
-          check.checked = item.bought;
-          check.addEventListener('change', () => {
-            check.disabled = true;
-            mutate({ type: 'bought', id: item.id, bought: check.checked }).then((ok) => {
-              if (!ok) { check.checked = item.bought; check.disabled = false; }
-            });
-          });
+          const check = boughtCheckbox(item);
           checkLabel.append(check, document.createTextNode(` ${copy().bought}`));
           form.append(checkLabel);
           const actions = document.createElement('div');
@@ -579,6 +597,50 @@ const translations = {
           row.append(form);
           container.append(row);
         }
+      }
+
+      function boughtCheckbox(item) {
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.checked = item.bought;
+        check.addEventListener('change', () => {
+          check.disabled = true;
+          mutate({ type: 'bought', id: item.id, bought: check.checked }).then((ok) => {
+            if (!ok) { check.checked = item.bought; check.disabled = false; }
+          });
+        });
+        return check;
+      }
+
+      function renderShopping() {
+        if (!selectedList) return;
+        document.querySelector('#shopping-title').textContent = selectedList.name;
+        const unboughtOnly = document.querySelector('#shopping-unbought-only').checked;
+        const visible = selectedList.items.filter((item) => !unboughtOnly || !item.bought);
+        const empty = document.querySelector('#shopping-empty');
+        empty.hidden = visible.length > 0;
+        empty.textContent = copy()[unboughtOnly && selectedList.items.length ? 'noUnboughtProducts' : 'noProducts'];
+        const container = document.querySelector('#shopping-products');
+        container.replaceChildren();
+        for (const item of visible) {
+          const row = document.createElement('li');
+          const label = document.createElement('label');
+          const name = document.createElement('span');
+          name.textContent = item.name;
+          const quantity = document.createElement('span');
+          quantity.textContent = `${new Intl.NumberFormat(locale, { maximumFractionDigits: 10, useGrouping: false }).format(item.quantity)}${item.unit ? ` ${item.unit}` : ''}`;
+          label.append(boughtCheckbox(item), name, quantity);
+          row.append(label);
+          container.append(row);
+        }
+      }
+
+      function setShoppingMode(enabled) {
+        shoppingMode = enabled;
+        document.querySelector('#shopping-view').hidden = !enabled;
+        document.querySelector('.topbar').hidden = enabled;
+        dashboardView.hidden = enabled;
+        if (enabled) renderShopping();
       }
 
       function parseQuantity(value) {
@@ -650,6 +712,10 @@ const translations = {
         if (confirm(copy().confirmDelete)) mutate({ type: 'deleteList' });
       });
       document.querySelector('#refresh-list').addEventListener('click', loadLists);
+      document.querySelector('#open-shopping').addEventListener('click', () => setShoppingMode(true));
+      document.querySelector('#close-shopping').addEventListener('click', () => setShoppingMode(false));
+      document.querySelector('#shopping-refresh').addEventListener('click', loadLists);
+      document.querySelector('#shopping-unbought-only').addEventListener('change', renderShopping);
       document.querySelector('#unbought-only').addEventListener('change', renderLists);
       document.querySelector('#add-product-form').addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -800,6 +866,41 @@ const translations = {
 </html>
 
 <style>
+  .shopping-view {
+    max-width: 42rem;
+    margin: 2rem auto;
+  }
+
+  .shopping-view h1 {
+    margin-top: 1.5rem;
+    font-size: 2rem;
+    overflow-wrap: anywhere;
+  }
+
+  #shopping-products {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  #shopping-products :global(label) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .75rem;
+    min-height: 3.5rem;
+    margin: 0;
+    border-top: 1px solid #d5ded6;
+    overflow-wrap: anywhere;
+  }
+
+  #shopping-products :global(input) {
+    width: 1.4rem;
+    min-height: 1.4rem;
+    margin: 0;
+    accent-color: #246142;
+  }
+
   .shopping-lists {
     margin-bottom: 1.5rem;
   }

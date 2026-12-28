@@ -47,6 +47,10 @@ the D1 database holds the household list directory. Conflicting edits are
 rejected and can be retried after reloading the list. Real-time updates and
 offline synchronization are not yet implemented.
 
+Open a selected list's shopping mode for a compact checklist showing product
+names and quantities. The unbought-only filter is local to that view; use
+“Back to list” to return to list management.
+
 ## Scope and assumptions
 
 - An administrator creates primary user accounts; there is no public signup
