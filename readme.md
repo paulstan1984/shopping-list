@@ -56,6 +56,11 @@ support Workers, D1, Durable Objects, KV and Images. The Worker is named
    migrations and deploy the Worker with both application secrets. The workflow
    can also be started manually from the Actions tab on `master`. Protect
    `master` and restrict who can update repository secrets and run deployments.
+   If Cloudflare returns an authentication error, replace the GitHub
+   `CLOUDFLARE_API_TOKEN` secret with a valid, active API token (not a token ID
+   or global API key) for the intended account and check its permissions and
+   account restrictions. Check that both IDs above refer to that account, then
+   rerun the deployment. Do not use interactive `cf auth login` in Actions.
 5. After a successful deployment, visit the HTTPS Worker URL and complete the
    one-time administrator setup using `ADMIN_SETUP_TOKEN`. Configure a custom
    domain in Cloudflare if desired. Review migrations for compatibility and

@@ -61,7 +61,11 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          npx cf d1 get "$CLOUDFLARE_D1_DATABASE_ID" | node --input-type=module -e '
+          if ! database="$(npx cf d1 get "$CLOUDFLARE_D1_DATABASE_ID")"; then
+            echo "::error::Could not verify the D1 database. Check CLOUDFLARE_API_TOKEN, its permissions, CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_D1_DATABASE_ID."
+            exit 1
+          fi
+          printf '%s' "$database" | node --input-type=module -e '
             let data = "";
             for await (const chunk of process.stdin) data += chunk;
             if (JSON.parse(data).name !== "shopping-list") throw new Error("D1 database must be named shopping-list");
