@@ -13,6 +13,29 @@ Cloudflare, in Romanian (RO) and English (EN).
 - `npm run deploy` builds and deploys the Worker.
 - `npm test` runs the password and shopping-list operation tests.
 
+## Android app
+
+The Android app is a Capacitor shell that loads the deployed web app. Install
+Node.js 22 or newer, JDK 21, Android Studio and Android SDK 36. From `mobile/`,
+run:
+
+```sh
+npm ci
+export SHOPPING_LIST_APP_URL=https://your-deployed-host.example
+npm run sync
+npm run open:android
+```
+
+Replace the example with the actual HTTPS origin of your Cloudflare Worker or
+custom domain (no path, credentials, query or fragment). The URL is embedded
+when syncing; rerun `npm run sync` with the correct URL before every Android
+Studio or Gradle build, including after changing environments. Never use a
+placeholder URL for a release. To build a debug APK from the command line,
+run `cd android && ./gradlew assembleDebug` after syncing. The app needs an
+internet connection. Links to other hosts open outside the app; cleartext traffic
+and mixed content are not enabled. Keep release signing keys and passwords
+outside the repository.
+
 ## Deploy to Cloudflare
 
 The app runs as a Cloudflare Worker, not a static Pages site. The account must
