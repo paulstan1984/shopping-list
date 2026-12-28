@@ -4,12 +4,17 @@ import { hashPassword, validCredentials, verifyPassword } from '../src/lib/passw
 
 const pepper = 'test-only-pepper-that-is-long-enough';
 
-test('password hashes are salted, non-reversible, and verified', async () => {
+test('password hashes are salted, non-reversible, and verified within the Workers PBKDF2 limit', async (t) => {
+  const deriveBits = crypto.subtle.deriveBits.bind(crypto.subtle);
+  t.mock.method(crypto.subtle, 'deriveBits', (algorithm, key, length) => {
+    assert.ok(algorithm.iterations <= 100_000);
+    return deriveBits(algorithm, key, length);
+  });
   const first = await hashPassword('a-long-enough-password', pepper);
   const second = await hashPassword('a-long-enough-password', pepper);
 
   assert.notEqual(first, second);
-  assert.match(first, /^pbkdf2-sha256-peppered\$600000\$/);
+  assert.match(first, /^pbkdf2-sha256-peppered\$100000\$/);
   assert.equal(await verifyPassword('a-long-enough-password', first, pepper), true);
   assert.equal(await verifyPassword('incorrect-password', first, pepper), false);
   assert.equal(await verifyPassword('a-long-enough-password', first, `${pepper}-wrong`), false);
@@ -30,16 +35,17 @@ test('legacy salted PBKDF2 hashes remain verifiable for account migration', asyn
     false,
     ['deriveBits'],
   );
-  const bits = new Uint8Array(await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600_000 },
-    key,
-    256,
-  ));
   const base64url = (bytes) => Buffer.from(bytes).toString('base64url');
-  const legacyHash = `pbkdf2-sha256$600000$${base64url(salt)}$${base64url(bits)}`;
-
-  assert.equal(await verifyPassword('legacy-password', legacyHash, pepper), true);
-  assert.equal(await verifyPassword('legacy-password', legacyHash, `${pepper}-wrong`), true);
+  for (const iterations of [100_000, 600_000]) {
+    const bits = new Uint8Array(await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
+      key,
+      256,
+    ));
+    const legacyHash = `pbkdf2-sha256$${iterations}$${base64url(salt)}$${base64url(bits)}`;
+    assert.equal(await verifyPassword('legacy-password', legacyHash, pepper), true);
+    assert.equal(await verifyPassword('legacy-password', legacyHash, `${pepper}-wrong`), true);
+  }
 });
 
 test('credential validation accepts bounded usernames and strong passwords', () => {

@@ -95,10 +95,13 @@ MD5. The first administrator chooses their username and password during
 one-time setup. Administrators can create and disable primary accounts;
 primary users can create and disable their own sub-user accounts. Disabling
 an account invalidates its sessions. Administrators can update their own
-username and password. Existing PBKDF2 hashes are accepted and upgraded to
-peppered hashes after a successful sign-in. Invitations and credential
-recovery are not configured; securely communicate initial credentials to new
-users.
+username and password. New hashes use 100,000 iterations, the Cloudflare
+Workers PBKDF2 limit. Existing unpeppered PBKDF2 hashes within this limit are
+upgraded to peppered hashes after a successful sign-in. Hashes with higher
+iteration counts cannot be verified on Workers and require credential reset
+or migration in an environment that supports their iteration count. Invitations
+and credential recovery are not configured; securely communicate initial
+credentials to new users.
 
 Primary users and their sub-users share household lists. They can create,
 rename and delete lists; add, edit, check, remove and reorder products; and
