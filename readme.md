@@ -13,6 +13,61 @@ Cloudflare, in Romanian (RO) and English (EN).
 - `npm run deploy` builds and deploys the Worker.
 - `npm test` runs the password and shopping-list operation tests.
 
+## Deploy to Cloudflare
+
+The app runs as a Cloudflare Worker, not a static Pages site. The account must
+support Workers, D1, Durable Objects, KV and Images. The Worker is named
+`shopping-list`; make sure that name does not belong to another app.
+
+### GitHub Actions setup
+
+1. In the intended Cloudflare account, create a D1 database named
+   `shopping-list` (or use the existing intended database) and record its ID.
+   For example, with Node.js 22.23.4 or newer, run `npm ci`,
+   `npx cf auth login`, then `npx cf d1 create --name shopping-list`.
+2. Create an account-scoped Cloudflare API token for deployment. Give it
+   Workers Scripts Edit, D1 Edit and Workers KV Storage Edit permissions,
+   scoped to the intended account; add Account Settings Read if needed for
+   account discovery. The Worker deploy provisions the required KV namespace
+   and Durable Object, and the Astro adapter adds the Images binding. Cloudflare
+   may require additional permissions if account-specific resources or routes
+   are configured.
+3. In the GitHub repository, open **Settings → Secrets and variables →
+   Actions**. Add these repository **secrets**:
+
+   - `CLOUDFLARE_API_TOKEN`: the Cloudflare API token.
+   - `ADMIN_SETUP_TOKEN`: a random value of at least 32 characters, used to
+     create the first administrator.
+   - `PASSWORD_PEPPER`: a different random value of at least 32 characters.
+
+   Add these repository **variables** on the Variables tab:
+
+   - `CLOUDFLARE_ACCOUNT_ID`: the intended Cloudflare account ID.
+   - `CLOUDFLARE_D1_DATABASE_ID`: the ID of the `shopping-list` D1 database
+     in that account.
+
+   Never commit or share the secrets. Retain the pepper securely and keep it
+   unchanged: changing or losing it makes existing password hashes
+   unverifiable. The workflow sends the GitHub secret values to Cloudflare on
+   every deployment, so keep GitHub and Cloudflare values in sync.
+4. Merge the workflow into `master`. Pull requests run tests and build without
+   deployment credentials. Pushes to `master` run tests and build, then
+   serialize production deployments, verify the database, apply pending D1
+   migrations and deploy the Worker with both application secrets. The workflow
+   can also be started manually from the Actions tab on `master`. Protect
+   `master` and restrict who can update repository secrets and run deployments.
+5. After a successful deployment, visit the HTTPS Worker URL and complete the
+   one-time administrator setup using `ADMIN_SETUP_TOKEN`. Configure a custom
+   domain in Cloudflare if desired. Review migrations for compatibility and
+   back up data before deploying: a failed Worker deployment does not undo
+   already applied D1 migrations.
+
+For manual deployment, run `npx cf d1 migrations apply <database-id> --dir
+migrations` first. Supply both secrets in an ignored JSON or dotenv file with
+`npm run deploy -- --secrets-file <path>` on the first deploy. Existing Worker
+secrets are retained on later deployments without a secrets file. Remove any
+temporary file after use.
+
 ## Accounts and first-time setup
 
 The app stores accounts in the configured Cloudflare D1 database. Create a D1
