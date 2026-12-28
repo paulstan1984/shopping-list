@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8');
+const deployStep = workflow.split('      - name: Deploy Worker\n')[1];
 const step = workflow.split('      - name: Verify database and apply migrations\n')[1]
   .split('      - name: Deploy Worker\n')[0]
   .split('        run: |\n')[1]
@@ -52,6 +53,10 @@ test('database verification stops on a Cloudflare error without parsing empty ou
   assert.match(result.stderr, /Authentication error/);
   assert.doesNotMatch(result.stderr, /SyntaxError/);
   assert.deepEqual(result.calls, ['cf d1 get test-id']);
+});
+
+test('Worker deployment overrides conflicting remote configuration', () => {
+  assert.match(deployStep, /npx cf deploy --prebuilt --secrets-file "\$secrets_file" --force/);
 });
 
 test('database verification rejects a different database', () => {

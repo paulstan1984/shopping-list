@@ -87,4 +87,4 @@ jobs:
             PASSWORD_PEPPER: process.env.PASSWORD_PEPPER,
           }), { mode: 0o600 });
           NODE
-          npx cf deploy --prebuilt --secrets-file "$secrets_file"
+          npx cf deploy --prebuilt --secrets-file "$secrets_file" --force
