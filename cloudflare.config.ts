@@ -13,7 +13,7 @@ export default defineConfig({
 		],
 		env: {
 			ASSETS: bindings.assets(),
-			DB: bindings.d1({ name: "shopping-list" }),
+			DB: bindings.d1({ name: "shopping-list", id: process.env.CLOUDFLARE_D1_DATABASE_ID }),
 			ADMIN_SETUP_TOKEN: bindings.secret(),
 			PASSWORD_PEPPER: bindings.secret(),
 		},
