@@ -1,0 +1,18 @@
+{
+  "name": "shopping-list-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android wrapper for the hosted shopping list",
+  "scripts": {
+    "sync": "cap sync android",
+    "open:android": "cap open android",
+    "build:android": "cap build android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/core": "8.7.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.2"
+  }
+}
