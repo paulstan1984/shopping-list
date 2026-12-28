@@ -58,7 +58,7 @@ const translations = {
     noProducts: 'Nu există produse în această listă.', noUnboughtProducts: 'Nu există produse necumpărate.', unboughtOnly: 'Doar produse necumpărate',
     renameList: 'Redenumește lista', deleteList: 'Șterge lista', confirmDelete: 'Ștergi această listă?',
     bought: 'Cumpărat', saveProduct: 'Salvează', removeProduct: 'Șterge',
-    moveUp: 'Mută mai sus', moveDown: 'Mută mai jos', drag: 'Trage pentru reordonare',
+    drag: 'Trage pentru reordonare',
     refreshList: 'Reîncarcă lista', listSaved: 'Salvat.',
     shoppingMode: 'Mod cumpărături', backToList: 'Înapoi la listă',
     error_conflict: 'Lista s-a schimbat. Reîncarcă lista și încearcă din nou.',
@@ -122,7 +122,7 @@ const translations = {
     noProducts: 'There are no products in this list.', noUnboughtProducts: 'There are no unbought products.', unboughtOnly: 'Unbought only',
     renameList: 'Rename list', deleteList: 'Delete list', confirmDelete: 'Delete this list?',
     bought: 'Bought', saveProduct: 'Save', removeProduct: 'Remove',
-    moveUp: 'Move up', moveDown: 'Move down', drag: 'Drag to reorder',
+    drag: 'Drag to reorder',
     refreshList: 'Reload list', listSaved: 'Saved.',
     shoppingMode: 'Shopping mode', backToList: 'Back to list',
     error_conflict: 'The list has changed. Reload the list and try again.',
@@ -562,8 +562,6 @@ const translations = {
           actions.append(save);
           action(copy().removeProduct, () => mutate({ type: 'remove', id: item.id }));
           const index = selectedList.items.findIndex((entry) => entry.id === item.id);
-          action(copy().moveUp, () => moveItem(item.id, index - 1), index === 0);
-          action(copy().moveDown, () => moveItem(item.id, index + 1), index === selectedList.items.length - 1);
           const handle = action(copy().drag, () => {});
           handle.draggable = true;
           handle.addEventListener('dragstart', (event) => {
