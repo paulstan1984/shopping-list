@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 
+import config from '../cloudflare.config.ts';
+
 const configUrl = new URL('../cloudflare.config.ts', import.meta.url).href;
 
 function databaseBinding(id) {
@@ -24,4 +26,8 @@ test('D1 binding uses the deployment database ID when provided', () => {
     name: 'shopping-list',
     id: 'test-database-id',
   });
+});
+
+test('Worker does not set a CPU limit unsupported by the Free plan', () => {
+  assert.equal(config.worker.limits?.cpuMs, undefined);
 });

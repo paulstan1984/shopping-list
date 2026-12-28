@@ -5,9 +5,6 @@ export default defineConfig({
 		name: "shopping-list",
 		entrypoint: "./src/worker.ts",
 		compatibilityDate: "2026-12-24",
-		limits: {
-			cpuMs: 1000,
-		},
 		compatibilityFlags: [
 			"nodejs_compat",
 		],
