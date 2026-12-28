@@ -45,3 +45,16 @@ test('editing, checking, ordering, removing and deleting lists', () => {
   state = applyChange(state, { type: 'deleteList' });
   assert.equal(applyChange(state, { type: 'rename', name: 'Other' }), null);
 });
+
+test('ordering retains bought items hidden by the local filter', () => {
+  let state = initial();
+  for (const name of ['A', 'B', 'C']) {
+    state = applyChange(state, { type: 'add', name, quantity: 1, unit: '' });
+  }
+  const [a, b, c] = state.items.map((item) => item.id);
+  state = applyChange(state, { type: 'bought', id: b, bought: true });
+  const reordered = applyChange(state, { type: 'order', ids: [c, a, b] });
+  assert.deepEqual(reordered.items.map((item) => item.id), [c, a, b]);
+  assert.equal(reordered.items[2].bought, true);
+  assert.equal(reordered.revision, state.revision + 1);
+});

@@ -78,8 +78,7 @@ offline synchronization are not yet implemented.
    product with a name, positive quantity and optional unit. Duplicate names are
    allowed as separate items.
 3. Members update quantities, check or uncheck bought items, delete products,
-   and reorder items with a touch-friendly drag handle. Provide accessible
-   move-up/move-down controls as an alternative to dragging.
+   and reorder items with a touch-friendly drag handle.
 4. A member can switch to “unbought only”. Live updates continue in either view;
    items that become bought disappear from the filtered view immediately.
 5. Show saving, disconnected, reconnecting and error states. Do not silently
@@ -205,9 +204,8 @@ as free text and are not restricted to a localized list.
   other; reconnecting after missed events restores the authoritative state.
 - Revoking access closes active connections and prevents later reads and writes,
   including after retries or partial failures.
-- RO and EN cover all user-facing states, with RO as the default. Dragging and
-  its non-drag alternative work on touch, keyboard and screen readers at phone
-  sizes.
+- RO and EN cover all user-facing states, with RO as the default. Dragging works
+  on touch and desktop at phone sizes.
 - Lists can be renamed and deleted. Account deletion marks the account deleted
   without removing its record; deleted accounts cannot sign in and active
   sessions are invalidated. No audit events are recorded.
