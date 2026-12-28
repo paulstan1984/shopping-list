@@ -15,54 +15,58 @@ Cloudflare, in Romanian (RO) and English (EN).
 
 ## Deploy to Cloudflare
 
-The app runs as a Cloudflare Worker, not a static Pages site. Use Node.js
-22.23.4 or newer and a Cloudflare account with Workers, D1, Durable Objects,
-KV and Images available. Confirm the account and whether to use its
-`workers.dev` address or a custom domain before deploying. The Worker is
-named `shopping-list`; make sure that name does not belong to another app.
+The app runs as a Cloudflare Worker, not a static Pages site. The account must
+support Workers, D1, Durable Objects, KV and Images. The Worker is named
+`shopping-list`; make sure that name does not belong to another app.
 
-1. Install the locked dependencies with `npm ci` and authenticate with
-   `npx cf auth login`. Select the intended Cloudflare account when prompted.
-2. Create the production D1 database with
-   `npx cf d1 create --name shopping-list`. If it already exists, confirm it
-   is the intended database instead of creating another. Record its ID and
-   apply the migrations **before** deploying:
+### GitHub Actions setup
 
-   ```sh
-   npx cf d1 migrations apply <database-id> --dir migrations
-   ```
+1. In the intended Cloudflare account, create a D1 database named
+   `shopping-list` (or use the existing intended database) and record its ID.
+   For example, with Node.js 22.23.4 or newer, run `npm ci`,
+   `npx cf auth login`, then `npx cf d1 create --name shopping-list`.
+2. Create an account-scoped Cloudflare API token for deployment. Give it
+   Workers Scripts Edit, D1 Edit and Workers KV Storage Edit permissions,
+   scoped to the intended account; add Account Settings Read if needed for
+   account discovery. The Worker deploy provisions the required KV namespace
+   and Durable Object, and the Astro adapter adds the Images binding. Cloudflare
+   may require additional permissions if account-specific resources or routes
+   are configured.
+3. In the GitHub repository, open **Settings → Secrets and variables →
+   Actions**. Add these repository **secrets**:
 
-3. Create an ignored `.dev.vars.production` file containing two different,
-   randomly generated secrets, each at least 32 characters long:
+   - `CLOUDFLARE_API_TOKEN`: the Cloudflare API token.
+   - `ADMIN_SETUP_TOKEN`: a random value of at least 32 characters, used to
+     create the first administrator.
+   - `PASSWORD_PEPPER`: a different random value of at least 32 characters.
 
-   ```dotenv
-   ADMIN_SETUP_TOKEN=<random-setup-token>
-   PASSWORD_PEPPER=<different-random-pepper>
-   ```
+   Add these repository **variables** on the Variables tab:
 
-   Keep both values private and retain the pepper securely: changing or losing
-   it makes existing password hashes unverifiable. The setup token is needed
-   for the first administrator setup. Do not send either secret in an issue,
-   commit it, or reuse a local-development value.
-4. Deploy the first version with the secrets file:
+   - `CLOUDFLARE_ACCOUNT_ID`: the intended Cloudflare account ID.
+   - `CLOUDFLARE_D1_DATABASE_ID`: the ID of the `shopping-list` D1 database
+     in that account.
 
-   ```sh
-   npm run deploy -- --secrets-file .dev.vars.production
-   ```
+   Never commit or share the secrets. Retain the pepper securely and keep it
+   unchanged: changing or losing it makes existing password hashes
+   unverifiable. The workflow sends the GitHub secret values to Cloudflare on
+   every deployment, so keep GitHub and Cloudflare values in sync.
+4. Merge the workflow into `master`. Pull requests run tests and build without
+   deployment credentials. Pushes to `master` run tests and build, then
+   serialize production deployments, verify the database, apply pending D1
+   migrations and deploy the Worker with both application secrets. The workflow
+   can also be started manually from the Actions tab on `master`. Protect
+   `master` and restrict who can update repository secrets and run deployments.
+5. After a successful deployment, visit the HTTPS Worker URL and complete the
+   one-time administrator setup using `ADMIN_SETUP_TOKEN`. Configure a custom
+   domain in Cloudflare if desired. Review migrations for compatibility and
+   back up data before deploying: a failed Worker deployment does not undo
+   already applied D1 migrations.
 
-   The config binds the named D1 database and provisions the Durable Object,
-   assets and any required KV namespace; the Astro adapter adds the Images
-   binding. Check the deployment output and configure a custom domain in
-   Cloudflare if desired. Visit the HTTPS URL and complete the one-time
-   administrator setup using `ADMIN_SETUP_TOKEN`.
-5. Apply new D1 migrations before subsequent deployments, then run
-   `npm run deploy`. Existing Worker secrets are retained. Store the secrets
-   securely outside the checkout and remove the temporary production secrets
-   file when it is no longer needed.
-
-The Cloudflare account owner must provide access to the intended account and,
-if applicable, configure the domain. They must create and securely retain the
-two secrets above; no secret values need to be shared in the issue.
+For manual deployment, run `npx cf d1 migrations apply <database-id> --dir
+migrations` first. Supply both secrets in an ignored JSON or dotenv file with
+`npm run deploy -- --secrets-file <path>` on the first deploy. Existing Worker
+secrets are retained on later deployments without a secrets file. Remove any
+temporary file after use.
 
 ## Accounts and first-time setup
 
