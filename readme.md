@@ -133,6 +133,11 @@ the D1 database holds the household list directory. Conflicting edits are
 rejected and can be retried after reloading the list. Real-time updates and
 offline synchronization are not yet implemented.
 
+Use the dedicated item-management screen to add, edit or remove products from
+the selected list. Changes to item fields are saved when you leave a field.
+Use the handle at the start of a row to drag an item, or its up and down arrow
+keys to reorder it.
+
 Open a selected list's shopping mode for a compact checklist showing product
 names and quantities. The unbought-only filter is local to that view; use
 “Back to list” to return to list management.

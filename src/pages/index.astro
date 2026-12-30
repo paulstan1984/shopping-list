@@ -58,8 +58,11 @@ const translations = {
     noProducts: 'Nu există produse în această listă.', noUnboughtProducts: 'Nu există produse necumpărate.', unboughtOnly: 'Doar produse necumpărate',
     renameList: 'Redenumește lista', deleteList: 'Șterge lista', confirmDelete: 'Ștergi această listă?',
     bought: 'Cumpărat', saveProduct: 'Salvează', removeProduct: 'Șterge',
-    drag: 'Trage pentru reordonare',
+    manageItems: 'Gestionează produsele', itemManagementIntro: 'Adaugă, modifică sau elimină produse din această listă.',
+    backToLists: 'Înapoi la listă', confirmRemoveProduct: 'Ștergi „{name}” din listă?',
+    drag: 'Trage pentru reordonare sau folosește săgețile sus și jos',
     refreshList: 'Reîncarcă lista', listSaved: 'Salvat.',
+    unsavedChanges: 'Modificări nesalvate. Ieși din câmp pentru a încerca din nou.',
     shoppingMode: 'Mod cumpărături', backToList: 'Înapoi la listă',
     error_conflict: 'Lista s-a schimbat. Reîncarcă lista și încearcă din nou.',
     error_not_found: 'Lista nu mai este disponibilă.',
@@ -122,8 +125,11 @@ const translations = {
     noProducts: 'There are no products in this list.', noUnboughtProducts: 'There are no unbought products.', unboughtOnly: 'Unbought only',
     renameList: 'Rename list', deleteList: 'Delete list', confirmDelete: 'Delete this list?',
     bought: 'Bought', saveProduct: 'Save', removeProduct: 'Remove',
-    drag: 'Drag to reorder',
+    manageItems: 'Manage items', itemManagementIntro: 'Add, update, or remove items from this list.',
+    backToLists: 'Back to list', confirmRemoveProduct: 'Remove “{name}” from the list?',
+    drag: 'Drag to reorder or use the up and down arrow keys',
     refreshList: 'Reload list', listSaved: 'Saved.',
+    unsavedChanges: 'Unsaved changes. Leave a field to retry.',
     shoppingMode: 'Shopping mode', backToList: 'Back to list',
     error_conflict: 'The list has changed. Reload the list and try again.',
     error_not_found: 'This list is no longer available.',
@@ -223,18 +229,7 @@ const translations = {
               <button class="secondary-button" id="delete-list" type="button" data-copy="deleteList">{translations.ro.deleteList}</button>
             </div>
             <h2 data-copy="products">{translations.ro.products}</h2>
-            <form id="add-product-form">
-              <label for="product-name" data-copy="productName">{translations.ro.productName}</label>
-              <input id="product-name" name="name" maxlength="120" required />
-              <label for="product-quantity" data-copy="quantity">{translations.ro.quantity}</label>
-              <input id="product-quantity" name="quantity" type="text" inputmode="decimal" value="1" required />
-              <label for="product-unit" data-copy="unit">{translations.ro.unit}</label>
-              <input id="product-unit" name="unit" maxlength="40" />
-              <button class="primary-button" type="submit" data-copy="addProduct">{translations.ro.addProduct}</button>
-            </form>
-            <label class="filter-label"><input id="unbought-only" type="checkbox" /> <span data-copy="unboughtOnly">{translations.ro.unboughtOnly}</span></label>
-            <p class="empty-state" id="products-empty" data-copy="noProducts">{translations.ro.noProducts}</p>
-            <ul id="products-list"></ul>
+            <button class="primary-button manage-items-button" id="manage-items" type="button" data-copy="manageItems">{translations.ro.manageItems}</button>
           </section>
         </section>
 
@@ -289,6 +284,41 @@ const translations = {
         <ul id="shopping-products"></ul>
       </section>
 
+      <section class="form-card items-view" id="items-view" hidden aria-labelledby="items-title">
+        <div class="items-heading">
+          <button class="secondary-button" id="close-items" type="button" data-copy="backToLists">{translations.ro.backToLists}</button>
+          <div>
+            <p class="eyebrow" data-copy="products">{translations.ro.products}</p>
+            <h1 id="items-title" tabindex="-1"></h1>
+            <p class="intro" data-copy="itemManagementIntro">{translations.ro.itemManagementIntro}</p>
+          </div>
+          <button class="secondary-button items-logout" id="items-logout" type="button" data-copy="logout">{translations.ro.logout}</button>
+        </div>
+        <p class="message" id="items-message" role="status" aria-live="polite"></p>
+        <button class="secondary-button items-refresh" id="items-refresh" type="button" hidden data-copy="refreshList">{translations.ro.refreshList}</button>
+        <section class="items-editor" aria-labelledby="add-item-title">
+          <h2 id="add-item-title" data-copy="addProduct">{translations.ro.addProduct}</h2>
+          <form id="add-product-form">
+            <div class="item-field item-name-field">
+              <label for="product-name" data-copy="productName">{translations.ro.productName}</label>
+              <input id="product-name" name="name" maxlength="120" required />
+            </div>
+            <div class="item-field">
+              <label for="product-quantity" data-copy="quantity">{translations.ro.quantity}</label>
+              <input id="product-quantity" name="quantity" type="text" inputmode="decimal" value="1" required />
+            </div>
+            <div class="item-field">
+              <label for="product-unit" data-copy="unit">{translations.ro.unit}</label>
+              <input id="product-unit" name="unit" maxlength="40" />
+            </div>
+            <button class="primary-button" type="submit" data-copy="addProduct">{translations.ro.addProduct}</button>
+          </form>
+        </section>
+        <label class="filter-label"><input id="unbought-only" type="checkbox" /> <span data-copy="unboughtOnly">{translations.ro.unboughtOnly}</span></label>
+        <p class="empty-state" id="products-empty" data-copy="noProducts">{translations.ro.noProducts}</p>
+        <ul id="products-list"></ul>
+      </section>
+
     </main>
 
     <script define:vars={{ translations }}>
@@ -305,8 +335,16 @@ const translations = {
       let selectedList = null;
       let draggingId = null;
       let listMutationPending = false;
+      let listControlsLocked = false;
+      let listMutationTail = Promise.resolve();
       let listSession = 0;
       let shoppingMode = false;
+      let itemManagementMode = false;
+      const itemDrafts = new Map();
+      const failedItemSaves = new Map();
+      const pendingItemEdits = new Map();
+      const addProductDrafts = new Map();
+      let addProductListId = null;
 
       function copy() {
         return translations[locale];
@@ -322,9 +360,13 @@ const translations = {
         element.textContent = copy()[message] || message;
         if (element.id === 'list-message') {
           const shoppingMessage = document.querySelector('#shopping-message');
+          const itemsMessage = document.querySelector('#items-message');
           shoppingMessage.dataset.messageKey = message;
           shoppingMessage.textContent = element.textContent;
+          itemsMessage.dataset.messageKey = message;
+          itemsMessage.textContent = element.textContent;
           document.querySelector('#shopping-refresh').hidden = message !== 'error_conflict' && message !== 'error_not_found';
+          document.querySelector('#items-refresh').hidden = !String(message).startsWith('error_');
         }
       }
 
@@ -334,6 +376,9 @@ const translations = {
       }
 
       function setLanguage(nextLocale, persist = true) {
+        const previousLocale = locale;
+        captureItemDrafts();
+        const addQuantityDraft = document.querySelector('#product-quantity').value;
         locale = nextLocale === 'en' ? 'en' : 'ro';
         const text = copy();
         document.documentElement.lang = locale;
@@ -354,7 +399,7 @@ const translations = {
         document.querySelectorAll('[data-disable-account]').forEach((element) => {
           element.textContent = text.disableAccount;
         });
-        [authMessage, accountMessage, document.querySelector('#list-message'), document.querySelector('#shopping-message')].forEach((element) => {
+        [authMessage, accountMessage, document.querySelector('#list-message'), document.querySelector('#shopping-message'), document.querySelector('#items-message')].forEach((element) => {
           element.textContent = text[element.dataset.messageKey] || element.dataset.messageKey || '';
         });
         if (currentUser) {
@@ -363,7 +408,8 @@ const translations = {
           const createButton = document.querySelector('#create-account-button');
           if (createButton) createButton.textContent = currentUser.role === 'admin' ? text.createPrimary : text.createSubuser;
         }
-        renderLists();
+        renderLists(false);
+        document.querySelector('#product-quantity').value = localizeQuantityDraft(addQuantityDraft, previousLocale);
         try {
           localStorage.setItem('shopping-list-locale', locale);
         } catch {
@@ -381,6 +427,12 @@ const translations = {
 
       function showDashboard(user) {
         listSession += 1;
+        listMutationPending = false;
+        listControlsLocked = false;
+        listMutationTail = Promise.resolve();
+        failedItemSaves.clear();
+        pendingItemEdits.clear();
+        setItemManagement(false, false);
         currentUser = user;
         csrfToken = getCsrfCookie() || csrfToken;
         authView.hidden = true;
@@ -475,14 +527,71 @@ const translations = {
           lists = result.lists;
           if (selectedList) selectedList = lists.find((list) => list.id === selectedList.id) || null;
           renderLists();
-          if (listMessage.dataset.messageKey === 'error_conflict' || listMessage.dataset.messageKey === 'error_not_found') setMessage(listMessage);
+          if ((listMessage.dataset.messageKey || '').startsWith('error_')) {
+            setMessage(listMessage, failedItemSaves.get(selectedList?.id)?.size ? 'unsavedChanges' : '');
+          }
         } catch (error) {
           if (session !== listSession) return;
           setMessage(listMessage, errorMessage(error.message));
         }
       }
 
-      function renderLists() {
+      function captureItemDrafts() {
+        document.querySelectorAll('#products-list > li').forEach((row) => {
+          const form = row.querySelector('form');
+          if (!form) return;
+          let drafts = itemDrafts.get(row.dataset.listId);
+          if (!drafts) {
+            drafts = new Map();
+            itemDrafts.set(row.dataset.listId, drafts);
+          }
+          const draft = {};
+          ['name', 'quantity', 'unit'].forEach((name) => {
+            const input = form.elements[name];
+            if (input.value !== input.dataset.initialValue) {
+              draft[name] = { value: input.value, locale };
+            }
+          });
+          if (Object.keys(draft).length) drafts.set(row.dataset.itemId, draft);
+          else drafts.delete(row.dataset.itemId);
+        });
+      }
+
+      function restoreItemDraft(form, listId, itemId) {
+        const draft = itemDrafts.get(listId)?.get(itemId);
+        if (!draft) return;
+        Object.entries(draft).forEach(([name, field]) => {
+          form.elements[name].value = name === 'quantity'
+            ? localizeQuantityDraft(field.value, field.locale)
+            : field.value;
+        });
+      }
+
+      function syncAddProductDraft() {
+        const nextListId = selectedList?.id || null;
+        if (nextListId === addProductListId) return;
+        const form = document.querySelector('#add-product-form');
+        if (addProductListId) {
+          addProductDrafts.set(addProductListId, {
+            name: form.elements.name.value,
+            quantity: form.elements.quantity.value,
+            unit: form.elements.unit.value,
+            locale,
+          });
+        }
+        addProductListId = nextListId;
+        form.reset();
+        const draft = addProductDrafts.get(nextListId);
+        if (draft) {
+          form.elements.name.value = draft.name;
+          form.elements.quantity.value = localizeQuantityDraft(draft.quantity, draft.locale);
+          form.elements.unit.value = draft.unit;
+        }
+      }
+
+      function renderLists(preserveDrafts = true) {
+        if (preserveDrafts) captureItemDrafts();
+        syncAddProductDraft();
         const directory = document.querySelector('#list-directory');
         directory.replaceChildren();
         document.querySelector('#lists-empty').hidden = lists.length > 0;
@@ -504,8 +613,12 @@ const translations = {
         const panel = document.querySelector('#selected-list');
         panel.hidden = !selectedList;
         panel.setAttribute('aria-label', copy().products);
+        document.querySelector('#items-title').textContent = selectedList?.name || '';
         if (!selectedList) {
+          if (itemManagementMode) setItemManagement(false, false);
           if (shoppingMode) setShoppingMode(false);
+          document.querySelector('#products-list').replaceChildren();
+          setItemControlsDisabled(listControlsLocked);
           return;
         }
         renderShopping();
@@ -521,49 +634,59 @@ const translations = {
         for (const item of visible) {
           const row = document.createElement('li');
           row.dataset.itemId = item.id;
+          row.dataset.listId = selectedList.id;
           const form = document.createElement('form');
+          form.className = 'product-row';
+          const action = (label, icon, className, handler) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = className;
+            button.textContent = icon;
+            button.setAttribute('aria-label', `${label}: ${item.name}`);
+            button.title = label;
+            button.addEventListener('click', handler);
+            return button;
+          };
+          const index = selectedList.items.findIndex((entry) => entry.id === item.id);
+          const handle = action(copy().drag, '⋮⋮', 'item-handle', () => {});
+          handle.draggable = true;
+          handle.addEventListener('keydown', (event) => {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+            event.preventDefault();
+            const currentIndex = selectedList.items.findIndex((entry) => entry.id === item.id);
+            moveItem(item.id, currentIndex + (event.key === 'ArrowUp' ? -1 : 1))?.then((ok) => {
+              if (ok) Array.from(document.querySelectorAll('#products-list > li'))
+                .find((entry) => entry.dataset.itemId === item.id)?.querySelector('.item-handle')?.focus();
+            });
+          });
+          form.append(handle);
+          const check = boughtCheckbox(item);
+          check.setAttribute('aria-label', `${copy().bought}: ${item.name}`);
+          form.append(check);
           const field = (labelText, name, value, maxLength) => {
-            const label = document.createElement('label');
-            label.textContent = labelText;
             const input = document.createElement('input');
             input.name = name;
             input.value = value;
+            input.dataset.initialValue = value;
+            input.setAttribute('aria-label', `${labelText}: ${item.name}`);
+            input.title = labelText;
+            input.placeholder = labelText;
             if (maxLength) input.maxLength = maxLength;
             if (name !== 'unit') input.required = true;
             if (name === 'quantity') input.inputMode = 'decimal';
-            label.append(input);
-            form.append(label);
+            input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
+            input.addEventListener('blur', () => saveItemOnBlur(form, item.id));
+            form.append(input);
           };
           field(copy().productName, 'name', item.name, 120);
           field(copy().quantity, 'quantity', new Intl.NumberFormat(locale, { maximumFractionDigits: 10, useGrouping: false }).format(item.quantity));
           field(copy().unit, 'unit', item.unit, 40);
-          const checkLabel = document.createElement('label');
-          checkLabel.className = 'filter-label';
-          const check = boughtCheckbox(item);
-          checkLabel.append(check, document.createTextNode(` ${copy().bought}`));
-          form.append(checkLabel);
-          const actions = document.createElement('div');
-          actions.className = 'list-actions';
-          const action = (label, handler, disabled = false) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'secondary-button';
-            button.textContent = label;
-            button.setAttribute('aria-label', `${label}: ${item.name}`);
-            button.disabled = disabled;
-            button.addEventListener('click', handler);
-            actions.append(button);
-            return button;
-          };
-          const save = document.createElement('button');
-          save.type = 'submit';
-          save.className = 'secondary-button';
-          save.textContent = copy().saveProduct;
-          actions.append(save);
-          action(copy().removeProduct, () => mutate({ type: 'remove', id: item.id }));
-          const index = selectedList.items.findIndex((entry) => entry.id === item.id);
-          const handle = action(copy().drag, () => {});
-          handle.draggable = true;
+          restoreItemDraft(form, selectedList.id, item.id);
+          const remove = action(copy().removeProduct, '×', 'danger item-remove', () => {
+            const name = selectedList?.items.find((entry) => entry.id === item.id)?.name || item.name;
+            if (confirm(copy().confirmRemoveProduct.replace('{name}', name))) mutate({ type: 'remove', id: item.id });
+          });
+          form.append(remove);
           handle.addEventListener('dragstart', (event) => {
             draggingId = item.id;
             event.dataTransfer.effectAllowed = 'move';
@@ -586,14 +709,36 @@ const translations = {
             if (draggingId && draggingId !== item.id) moveItem(draggingId, index);
             draggingId = null;
           });
-          form.append(actions);
           form.addEventListener('submit', (event) => {
             event.preventDefault();
-            const values = Object.fromEntries(new FormData(form));
-            mutate({ type: 'edit', id: item.id, name: values.name, quantity: parseQuantity(values.quantity), unit: values.unit });
+            document.activeElement?.blur();
           });
           row.append(form);
           container.append(row);
+        }
+        setItemControlsDisabled(listControlsLocked);
+      }
+
+      function setItemControlsDisabled(disabled) {
+        const view = document.querySelector('#items-view');
+        view.setAttribute('aria-busy', String(listMutationPending));
+        view.querySelectorAll('#add-product-form input, #add-product-form button, #products-list input, #products-list button, #unbought-only, #items-refresh')
+          .forEach((control) => { control.disabled = disabled; });
+        document.querySelectorAll('#rename-list-form input, #rename-list-form button, #delete-list, #refresh-list, #shopping-refresh')
+          .forEach((control) => { control.disabled = disabled; });
+      }
+
+      function setItemManagement(enabled, moveFocus = true) {
+        itemManagementMode = Boolean(enabled && selectedList);
+        document.querySelector('#items-view').hidden = !itemManagementMode;
+        dashboardView.hidden = itemManagementMode;
+        document.querySelector('.topbar').hidden = false;
+        if (itemManagementMode) {
+          document.querySelector('#items-title').textContent = selectedList.name;
+          setItemControlsDisabled(listControlsLocked);
+          if (moveFocus) document.querySelector('#items-title').focus();
+        } else if (moveFocus && selectedList) {
+          document.querySelector('#manage-items').focus();
         }
       }
 
@@ -641,21 +786,128 @@ const translations = {
         if (enabled) renderShopping();
       }
 
-      function parseQuantity(value) {
-        const separator = new Intl.NumberFormat(locale).format(1.1).replace(/\p{Number}/gu, '');
+      function parseQuantity(value, language = locale) {
+        const separator = new Intl.NumberFormat(language).format(1.1).replace(/\p{Number}/gu, '');
         const normalized = value.trim().replace(separator, '.');
         return /^\d+(?:\.\d+)?$/.test(normalized) ? Number(normalized) : null;
       }
 
-      async function mutate(change) {
-        if (!selectedList || listMutationPending) return false;
-        const listId = selectedList.id;
+      function localizeQuantityDraft(value, sourceLocale) {
+        if (sourceLocale === locale || parseQuantity(value, sourceLocale) === null) return value;
+        const sourceSeparator = new Intl.NumberFormat(sourceLocale).format(1.1).replace(/\p{Number}/gu, '');
+        const targetSeparator = new Intl.NumberFormat(locale).format(1.1).replace(/\p{Number}/gu, '');
+        return value.replace(sourceSeparator === ',' ? /[,.]/ : '.', targetSeparator);
+      }
+
+      function saveItemOnBlur(form, id) {
+        if (!form.isConnected) return;
+        const listId = form.closest('li').dataset.listId;
+        const values = {
+          name: form.elements.name.value,
+          quantity: form.elements.quantity.value,
+          unit: form.elements.unit.value,
+          locale,
+        };
+        const fields = ['name', 'quantity', 'unit'];
+        const key = `${listId}:${id}`;
+        const pending = pendingItemEdits.get(key);
+        const unchanged = fields.every((name) => values[name] === form.elements[name].dataset.initialValue);
+        if (pending && fields.every((name) => values[name] === pending.values[name] && values.locale === pending.values.locale)) return;
+        if (unchanged && !pending) {
+          form.elements.name.removeAttribute('aria-invalid');
+          form.elements.quantity.removeAttribute('aria-invalid');
+          failedItemSaves.get(listId)?.delete(id);
+          if (listMessage.dataset.messageKey === 'error_invalid_request' || listMessage.dataset.messageKey === 'unsavedChanges') {
+            setMessage(listMessage, failedItemSaves.get(listId)?.size ? 'unsavedChanges' : '');
+          }
+          return;
+        }
+        const quantity = parseQuantity(values.quantity);
+        const invalidName = !values.name.trim();
+        const invalidQuantity = quantity === null || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000;
+        for (const [name, invalid] of [['name', invalidName], ['quantity', invalidQuantity]]) {
+          if (invalid) form.elements[name].setAttribute('aria-invalid', 'true');
+          else form.elements[name].removeAttribute('aria-invalid');
+        }
+        if (invalidName || invalidQuantity) {
+          if (!failedItemSaves.has(listId)) failedItemSaves.set(listId, new Set());
+          failedItemSaves.get(listId).add(id);
+          setMessage(listMessage, 'error_invalid_request');
+          return;
+        }
+        const marker = { values };
+        pendingItemEdits.set(key, marker);
+        mutate({ type: 'edit', id, name: values.name, quantity, unit: values.unit }, values, listId).then(() => {
+          if (pendingItemEdits.get(key) === marker) pendingItemEdits.delete(key);
+        }, (error) => {
+          if (pendingItemEdits.get(key) === marker) pendingItemEdits.delete(key);
+          console.error(error);
+          setMessage(listMessage, 'error_generic');
+        });
+      }
+
+      function syncSavedItem(listId, item, values) {
+        const drafts = itemDrafts.get(listId);
+        const draft = drafts?.get(item.id);
+        if (draft) {
+          for (const name of ['name', 'quantity', 'unit']) {
+            if (draft[name]?.value === values[name] && draft[name]?.locale === values.locale) delete draft[name];
+          }
+          if (!Object.keys(draft).length) drafts.delete(item.id);
+        }
+        const row = Array.from(document.querySelectorAll('#products-list > li'))
+          .find((entry) => entry.dataset.listId === listId && entry.dataset.itemId === item.id);
+        const form = row?.querySelector('form');
+        if (!form) return;
+        const saved = {
+          name: item.name,
+          quantity: new Intl.NumberFormat(locale, { maximumFractionDigits: 10, useGrouping: false }).format(item.quantity),
+          unit: item.unit,
+        };
+        for (const name of ['name', 'quantity', 'unit']) {
+          const input = form.elements[name];
+          const submitted = name === 'quantity' ? localizeQuantityDraft(values[name], values.locale) : values[name];
+          if (input.value === submitted) input.value = saved[name];
+          input.dataset.initialValue = saved[name];
+          input.setAttribute('aria-label', `${input.title}: ${item.name}`);
+        }
+        form.querySelector('input[type="checkbox"]').setAttribute('aria-label', `${copy().bought}: ${item.name}`);
+        form.querySelectorAll('button').forEach((button) => {
+          button.setAttribute('aria-label', `${button.title}: ${item.name}`);
+        });
+        captureItemDrafts();
+      }
+
+      function mutate(change, values, listId = selectedList?.id) {
+        if (!listId) return Promise.resolve(false);
         const session = listSession;
+        const operation = listMutationTail.then(() => performMutation(listId, session, change, values));
+        listMutationTail = operation;
+        return operation;
+      }
+
+      async function performMutation(listId, session, change, values) {
+        if (session !== listSession) return false;
+        const list = lists.find((entry) => entry.id === listId);
+        if (!list) {
+          setMessage(listMessage, 'error_not_found');
+          return false;
+        }
         listMutationPending = true;
+        listControlsLocked = change.type !== 'edit';
+        setItemControlsDisabled(listControlsLocked);
         setMessage(listMessage, 'saving');
         try {
-          const result = await listRequest(`/api/lists/${listId}`, 'POST', { revision: selectedList.revision, change });
+          const result = await listRequest(`/api/lists/${listId}`, 'POST', { revision: list.revision, change });
           if (session !== listSession) return false;
+          captureItemDrafts();
+          if (change.type === 'remove') {
+            itemDrafts.get(listId)?.delete(change.id);
+            failedItemSaves.get(listId)?.delete(change.id);
+          } else if (change.type === 'deleteList') {
+            itemDrafts.delete(listId);
+            failedItemSaves.delete(listId);
+          }
           if (change.type === 'deleteList') {
             lists = lists.filter((list) => list.id !== listId);
             if (selectedList?.id === listId) selectedList = null;
@@ -663,14 +915,30 @@ const translations = {
             lists = lists.map((list) => list.id === listId ? result.list : list);
             if (selectedList?.id === listId) selectedList = result.list;
           }
-          renderLists();
-          setMessage(listMessage, 'listSaved');
+          if (change.type === 'edit') {
+            syncSavedItem(listId, result.list.items.find((item) => item.id === change.id), values);
+            if (!itemDrafts.get(listId)?.has(change.id)) failedItemSaves.get(listId)?.delete(change.id);
+          } else {
+            renderLists(false);
+          }
+          if (change.type === 'deleteList') addProductDrafts.delete(listId);
+          setMessage(listMessage, failedItemSaves.get(selectedList?.id)?.size ? 'unsavedChanges' : 'listSaved');
           return true;
         } catch (error) {
-          if (session === listSession) setMessage(listMessage, errorMessage(error.message));
+          if (session === listSession) {
+            if (change.type === 'edit') {
+              if (!failedItemSaves.has(listId)) failedItemSaves.set(listId, new Set());
+              failedItemSaves.get(listId).add(change.id);
+            }
+            setMessage(listMessage, errorMessage(error.message));
+          }
           return false;
         } finally {
-          listMutationPending = false;
+          if (session === listSession) {
+            listMutationPending = false;
+            listControlsLocked = false;
+            setItemControlsDisabled(false);
+          }
         }
       }
 
@@ -680,7 +948,7 @@ const translations = {
         if (index < 0 || destination < 0 || destination >= ids.length || index === destination) return;
         ids.splice(index, 1);
         ids.splice(destination, 0, id);
-        mutate({ type: 'order', ids });
+        return mutate({ type: 'order', ids });
       }
 
       document.querySelector('#create-list-form').addEventListener('submit', async (event) => {
@@ -713,17 +981,22 @@ const translations = {
       document.querySelector('#open-shopping').addEventListener('click', () => setShoppingMode(true));
       document.querySelector('#close-shopping').addEventListener('click', () => setShoppingMode(false));
       document.querySelector('#shopping-refresh').addEventListener('click', loadLists);
+      document.querySelector('#manage-items').addEventListener('click', () => setItemManagement(true));
+      document.querySelector('#close-items').addEventListener('click', () => setItemManagement(false));
+      document.querySelector('#items-logout').addEventListener('click', () => document.querySelector('#logout-button').click());
+      document.querySelector('#items-refresh').addEventListener('click', loadLists);
       document.querySelector('#shopping-unbought-only').addEventListener('change', renderShopping);
       document.querySelector('#unbought-only').addEventListener('change', renderLists);
       document.querySelector('#add-product-form').addEventListener('submit', async (event) => {
         event.preventDefault();
         const form = event.currentTarget;
+        const listId = selectedList?.id;
         const values = Object.fromEntries(new FormData(form));
         if (await mutate({ type: 'add', name: values.name, quantity: parseQuantity(values.quantity), unit: values.unit })) {
-          form.reset();
+          addProductDrafts.delete(listId);
+          if (addProductListId === listId) form.reset();
         }
       });
-
       document.querySelector('#login-form').addEventListener('submit', async (event) => {
         event.preventDefault();
         setMessage(authMessage, 'saving');
@@ -784,6 +1057,9 @@ const translations = {
           lists = [];
           selectedList = null;
           renderLists();
+          itemDrafts.clear();
+          addProductDrafts.clear();
+          document.querySelector('#add-product-form').reset();
           csrfToken = '';
           dashboardView.hidden = true;
           authView.hidden = false;
@@ -828,6 +1104,9 @@ const translations = {
           lists = [];
           selectedList = null;
           renderLists();
+          itemDrafts.clear();
+          addProductDrafts.clear();
+          document.querySelector('#add-product-form').reset();
           csrfToken = '';
           dashboardView.hidden = true;
           authView.hidden = false;
@@ -864,6 +1143,124 @@ const translations = {
 </html>
 
 <style>
+  .items-view {
+    width: min(100%, 52rem);
+    margin: clamp(1rem, 4vw, 2rem) auto;
+    padding: clamp(1rem, 4vw, 2rem);
+  }
+
+  .items-heading {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .items-heading > button:first-child {
+    justify-self: start;
+  }
+
+  .items-heading > div {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .items-heading .eyebrow {
+    margin-bottom: .45rem;
+  }
+
+  .items-heading h1 {
+    font-size: clamp(2rem, 8vw, 3rem);
+    line-height: 1.08;
+    overflow-wrap: anywhere;
+  }
+
+  .items-heading .intro {
+    margin-top: .65rem;
+    font-size: .95rem;
+  }
+
+  .items-logout {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .items-editor {
+    margin-top: 1rem;
+    padding: clamp(.9rem, 3vw, 1.25rem);
+    border: 1px solid #dce5dd;
+    border-radius: .85rem;
+    background: #fafcf9;
+  }
+
+  .items-editor h2 {
+    margin-bottom: .35rem;
+  }
+
+  #items-view #add-product-form {
+    grid-template-columns: minmax(0, 2fr) minmax(6rem, 1fr) minmax(6rem, 1fr);
+    align-items: end;
+    gap: .7rem;
+  }
+
+  #items-view #add-product-form label {
+    margin: 0;
+  }
+
+  #items-view #add-product-form .item-field {
+    display: grid;
+    min-width: 0;
+    gap: .4rem;
+  }
+
+  #items-view #add-product-form input {
+    min-width: 0;
+  }
+
+  #items-view #add-product-form button {
+    grid-column: 1 / -1;
+    min-height: 3rem;
+  }
+
+  #items-view .filter-label {
+    min-height: 2.75rem;
+  }
+
+  #items-view #products-list {
+    gap: .65rem;
+    margin-top: .75rem;
+  }
+
+  #items-view #products-list > :global(li) {
+    padding: clamp(.8rem, 3vw, 1.15rem);
+    border-color: #dce5dd;
+    border-radius: .85rem;
+    background: #fff;
+    box-shadow: 0 1px 3px #18372b0b;
+  }
+
+  #items-view #products-list :global(input:not([type="checkbox"])) {
+    min-height: 3.1rem;
+  }
+
+  #items-view #products-list :global(.list-actions button) {
+    min-height: 2.9rem;
+  }
+
+  #items-view #products-list :global(button.danger) {
+    border-color: #e8c8c2;
+    color: #983c32;
+  }
+
+  .items-refresh {
+    margin-top: .25rem;
+  }
+
+  .manage-items-button {
+    width: 100%;
+    min-height: 3.2rem;
+  }
+
   .shopping-view {
     max-width: 42rem;
     margin: 2rem auto;
@@ -1390,6 +1787,15 @@ const translations = {
   }
 
   @media (max-width: 35rem) {
+    #items-view #add-product-form {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    #items-view #add-product-form .item-name-field,
+    #items-view #add-product-form button {
+      grid-column: 1 / -1;
+    }
+
     .dashboard-heading {
       flex-direction: column;
     }
@@ -1409,6 +1815,53 @@ const translations = {
     #products-list :global(.list-actions) {
       grid-column: 1 / -1;
     }
+  }
+
+  #items-view #products-list > :global(li) {
+    padding: .3rem;
+  }
+
+  #items-view #products-list :global(form.product-row) {
+    display: grid;
+    grid-template-columns: 2.5rem 1.3rem minmax(0, 3fr) minmax(0, 1.3fr) minmax(0, 1.3fr) 2.5rem;
+    align-items: center;
+    gap: .2rem;
+  }
+
+  #items-view #products-list :global(.product-row input:not([type="checkbox"])) {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: .4rem .3rem;
+    font-size: 1rem;
+  }
+
+  #items-view #products-list :global(.product-row input[type="checkbox"]) {
+    width: 1.3rem;
+    height: 1.3rem;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    accent-color: #246142;
+  }
+
+  #items-view #products-list :global(.product-row button) {
+    width: 2.5rem;
+    min-height: 2.75rem;
+    padding: 0;
+    font-size: 1.3rem;
+    line-height: 1;
+  }
+
+  #items-view #products-list :global(.item-handle) {
+    touch-action: none;
+    cursor: grab;
+    letter-spacing: -.18em;
+    padding-right: .18em;
+  }
+
+  #items-view #products-list :global(.product-row input[aria-invalid="true"]) {
+    border-color: #983c32;
   }
 
   [hidden] {
