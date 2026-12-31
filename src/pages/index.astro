@@ -62,10 +62,10 @@ const translations = {
     manageItems: 'Gestionează produsele', itemManagementIntro: 'Adaugă, modifică sau elimină produse din această listă.',
     backToLists: 'Înapoi la listă', confirmRemoveProduct: 'Ștergi „{name}” din listă?',
     drag: 'Trage pentru reordonare sau folosește săgețile sus și jos',
-    refreshList: 'Reîncarcă lista', listSaved: 'Salvat.',
+    listSaved: 'Salvat.',
     unsavedChanges: 'Modificări nesalvate. Ieși din câmp pentru a încerca din nou.',
     shoppingMode: 'Mod cumpărături', backToList: 'Înapoi la listă',
-    error_conflict: 'Lista s-a schimbat. Reîncarcă lista și încearcă din nou.',
+    error_conflict: 'Lista s-a schimbat. Se actualizează automat; încearcă din nou.',
     error_not_found: 'Lista nu mai este disponibilă.',
   },
   en: {
@@ -130,10 +130,10 @@ const translations = {
     manageItems: 'Manage items', itemManagementIntro: 'Add, update, or remove items from this list.',
     backToLists: 'Back to list', confirmRemoveProduct: 'Remove “{name}” from the list?',
     drag: 'Drag to reorder or use the up and down arrow keys',
-    refreshList: 'Reload list', listSaved: 'Saved.',
+    listSaved: 'Saved.',
     unsavedChanges: 'Unsaved changes. Leave a field to retry.',
     shoppingMode: 'Shopping mode', backToList: 'Back to list',
-    error_conflict: 'The list has changed. Reload the list and try again.',
+    error_conflict: 'The list has changed. It will refresh automatically; please try again.',
     error_not_found: 'This list is no longer available.',
   },
 };
@@ -231,7 +231,6 @@ const translations = {
             </form>
             <div class="list-actions">
               <button class="secondary-button" id="open-shopping" type="button" data-copy="shoppingMode">{translations.ro.shoppingMode}</button>
-              <button class="secondary-button" id="refresh-list" type="button" data-copy="refreshList">{translations.ro.refreshList}</button>
               <button class="secondary-button" id="delete-list" type="button" data-copy="deleteList">{translations.ro.deleteList}</button>
             </div>
             <h2 data-copy="products">{translations.ro.products}</h2>
@@ -285,7 +284,6 @@ const translations = {
         <h1 id="shopping-title"></h1>
         <label class="filter-label"><input id="shopping-unbought-only" type="checkbox" /> <span data-copy="unboughtOnly">{translations.ro.unboughtOnly}</span></label>
         <p class="message" id="shopping-message" role="status" aria-live="polite"></p>
-        <button class="secondary-button" id="shopping-refresh" type="button" hidden data-copy="refreshList">{translations.ro.refreshList}</button>
         <p class="empty-state" id="shopping-empty"></p>
         <ul id="shopping-products"></ul>
       </section>
@@ -301,7 +299,6 @@ const translations = {
           <button class="secondary-button items-logout" id="items-logout" type="button" data-copy="logout">{translations.ro.logout}</button>
         </div>
         <p class="message" id="items-message" role="status" aria-live="polite"></p>
-        <button class="secondary-button items-refresh" id="items-refresh" type="button" hidden data-copy="refreshList">{translations.ro.refreshList}</button>
         <section class="items-editor" aria-labelledby="add-item-title">
           <h2 id="add-item-title" data-copy="addProduct">{translations.ro.addProduct}</h2>
           <form id="add-product-form">
@@ -344,6 +341,12 @@ const translations = {
       let listControlsLocked = false;
       let listMutationTail = Promise.resolve();
       let listSession = 0;
+      let listWriteVersion = 0;
+      let listWritesPending = 0;
+      let listLoadSession = null;
+      let listsLoaded = false;
+      let listLoadError = '';
+      let refreshingLists = false;
       let shoppingMode = false;
       let itemManagementMode = false;
       const itemDrafts = new Map();
@@ -371,8 +374,6 @@ const translations = {
           shoppingMessage.textContent = element.textContent;
           itemsMessage.dataset.messageKey = message;
           itemsMessage.textContent = element.textContent;
-          document.querySelector('#shopping-refresh').hidden = message !== 'error_conflict' && message !== 'error_not_found';
-          document.querySelector('#items-refresh').hidden = !String(message).startsWith('error_');
         }
       }
 
@@ -436,6 +437,9 @@ const translations = {
         listMutationPending = false;
         listControlsLocked = false;
         listMutationTail = Promise.resolve();
+        listWritesPending = 0;
+        listsLoaded = false;
+        listLoadError = '';
         failedItemSaves.clear();
         pendingItemEdits.clear();
         setItemManagement(false, false);
@@ -529,20 +533,65 @@ const translations = {
 
       async function loadLists() {
         const session = listSession;
+        if (listWritesPending || listLoadSession === session) return;
+        const writeVersion = listWriteVersion;
+        listLoadSession = session;
         try {
           const result = await listRequest('/api/lists');
-          if (session !== listSession) return;
+          if (session !== listSession || writeVersion !== listWriteVersion || listWritesPending) return;
+          const changed = !listsLoaded || JSON.stringify(lists) !== JSON.stringify(result.lists);
+          listsLoaded = true;
+          const renameInput = document.querySelector('#selected-list-name');
+          const renameDraft = selectedList && renameInput.value !== selectedList.name ? renameInput.value : null;
+          const active = document.activeElement;
+          const row = active.closest('#products-list > li');
+          const focusedItem = row && active.name ? {
+            listId: row.dataset.listId, itemId: row.dataset.itemId, name: active.name,
+            start: active.selectionStart, end: active.selectionEnd,
+          } : null;
           lists = result.lists;
           if (selectedList) selectedList = lists.find((list) => list.id === selectedList.id) || null;
-          renderLists();
-          if ((listMessage.dataset.messageKey || '').startsWith('error_')) {
+          if (changed) {
+            refreshingLists = true;
+            try {
+              renderLists();
+            } finally {
+              refreshingLists = false;
+            }
+            if (selectedList && renameDraft !== null) renameInput.value = renameDraft;
+            if (focusedItem) {
+              const nextRow = Array.from(document.querySelectorAll('#products-list > li'))
+                .find((entry) => entry.dataset.listId === focusedItem.listId && entry.dataset.itemId === focusedItem.itemId);
+              const input = nextRow?.querySelector(`input[name="${focusedItem.name}"]`);
+              if (input) {
+                input.focus();
+                input.setSelectionRange(focusedItem.start, focusedItem.end);
+              }
+            }
+          }
+          if ((listLoadError && listLoadError === listMessage.dataset.messageKey)
+            || ['error_conflict', 'error_not_found'].includes(listMessage.dataset.messageKey)) {
             setMessage(listMessage, failedItemSaves.get(selectedList?.id)?.size ? 'unsavedChanges' : '');
           }
+          listLoadError = '';
         } catch (error) {
-          if (session !== listSession) return;
-          setMessage(listMessage, errorMessage(error.message));
+          if (session !== listSession || writeVersion !== listWriteVersion) return;
+          if (!listMessage.dataset.messageKey?.startsWith('error_')) {
+            listLoadError = errorMessage(error.message);
+            setMessage(listMessage, listLoadError);
+          }
+        } finally {
+          if (listLoadSession === session) listLoadSession = null;
         }
       }
+
+      function refreshLists() {
+        if (currentUser && currentUser.role !== 'admin' && !document.hidden) loadLists();
+      }
+
+      setInterval(refreshLists, 5000);
+      document.addEventListener('visibilitychange', refreshLists);
+      window.addEventListener('online', refreshLists);
 
       function captureItemDrafts() {
         document.querySelectorAll('#products-list > li').forEach((row) => {
@@ -727,9 +776,9 @@ const translations = {
       function setItemControlsDisabled(disabled) {
         const view = document.querySelector('#items-view');
         view.setAttribute('aria-busy', String(listMutationPending));
-        view.querySelectorAll('#add-product-form input, #add-product-form button, #products-list input, #products-list button, #unbought-only, #items-refresh')
+        view.querySelectorAll('#add-product-form input, #add-product-form button, #products-list input, #products-list button, #unbought-only')
           .forEach((control) => { control.disabled = disabled; });
-        document.querySelectorAll('#rename-list-form input, #rename-list-form button, #delete-list, #refresh-list, #shopping-refresh')
+        document.querySelectorAll('#rename-list-form input, #rename-list-form button, #delete-list')
           .forEach((control) => { control.disabled = disabled; });
       }
 
@@ -805,7 +854,7 @@ const translations = {
       }
 
       function saveItemOnBlur(form, id) {
-        if (!form.isConnected) return;
+        if (refreshingLists || !form.isConnected) return;
         const listId = form.closest('li').dataset.listId;
         const values = {
           name: form.elements.name.value,
@@ -885,9 +934,13 @@ const translations = {
       function mutate(change, values, listId = selectedList?.id) {
         if (!listId) return Promise.resolve(false);
         const session = listSession;
+        listWriteVersion += 1;
+        listWritesPending += 1;
         const operation = listMutationTail.then(() => performMutation(listId, session, change, values));
         listMutationTail = operation;
-        return operation;
+        return operation.finally(() => {
+          if (session === listSession) listWritesPending -= 1;
+        });
       }
 
       async function performMutation(listId, session, change, values) {
@@ -960,6 +1013,8 @@ const translations = {
         const form = event.currentTarget;
         const button = form.querySelector('button');
         const session = listSession;
+        listWriteVersion += 1;
+        listWritesPending += 1;
         button.disabled = true;
         setMessage(listMessage, 'saving');
         try {
@@ -972,7 +1027,10 @@ const translations = {
           setMessage(listMessage, 'listSaved');
         } catch (error) {
           if (session === listSession) setMessage(listMessage, errorMessage(error.message));
-        } finally { button.disabled = false; }
+        } finally {
+          if (session === listSession) listWritesPending -= 1;
+          button.disabled = false;
+        }
       });
       document.querySelector('#rename-list-form').addEventListener('submit', (event) => {
         event.preventDefault();
@@ -981,14 +1039,11 @@ const translations = {
       document.querySelector('#delete-list').addEventListener('click', () => {
         if (confirm(copy().confirmDelete)) mutate({ type: 'deleteList' });
       });
-      document.querySelector('#refresh-list').addEventListener('click', loadLists);
       document.querySelector('#open-shopping').addEventListener('click', () => setShoppingMode(true));
       document.querySelector('#close-shopping').addEventListener('click', () => setShoppingMode(false));
-      document.querySelector('#shopping-refresh').addEventListener('click', loadLists);
       document.querySelector('#manage-items').addEventListener('click', () => setItemManagement(true));
       document.querySelector('#close-items').addEventListener('click', () => setItemManagement(false));
       document.querySelector('#items-logout').addEventListener('click', () => document.querySelector('#logout-button').click());
-      document.querySelector('#items-refresh').addEventListener('click', loadLists);
       document.querySelector('#shopping-unbought-only').addEventListener('change', renderShopping);
       document.querySelector('#unbought-only').addEventListener('change', renderLists);
       document.querySelector('#add-product-form').addEventListener('submit', async (event) => {
@@ -1258,10 +1313,6 @@ const translations = {
   #items-view #products-list :global(button.danger) {
     border-color: #e8c8c2;
     color: #983c32;
-  }
-
-  .items-refresh {
-    margin-top: .25rem;
   }
 
   .manage-items-button {
