@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-const configPath = new URL('../mobile/capacitor.config.js', import.meta.url).pathname;
+const configPath = fileURLToPath(new URL('../mobile/capacitor.config.js', import.meta.url));
 
 function loadConfig(url) {
   const env = { ...process.env };

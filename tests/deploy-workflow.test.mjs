@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8');
+const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const deployStep = workflow.split('      - name: Deploy Worker\n')[1];
 const step = workflow.split('      - name: Verify database and apply migrations\n')[1]
   .split('      - name: Deploy Worker\n')[0]
@@ -27,11 +27,20 @@ if [ "$3" = get ]; then
   exit 0
 fi
 `, { mode: 0o755 });
-    const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', step], {
+    const gitBash = 'C:\\Program Files\\Git\\bin\\bash.exe';
+    const shell = process.platform === 'win32' && existsSync(gitBash) ? gitBash : 'bash';
+    const posixDir = process.platform === 'win32'
+      ? dir.replace(/\\/g, '/').replace(/^([A-Za-z]):/, '/$1').toLowerCase()
+      : dir;
+    const envPath = process.platform === 'win32'
+      ? `${posixDir}:${process.env.PATH?.replace(/\\/g, '/').replace(/([A-Za-z]):/g, '/$1').toLowerCase() ?? ''}`
+      : `${dir}:${process.env.PATH}`;
+    const result = spawnSync(shell, ['-e', '-o', 'pipefail', '-c', step], {
       encoding: 'utf8',
-      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CALLS: calls, RESPONSE: response, STATUS: String(status), CLOUDFLARE_D1_DATABASE_ID: 'test-id' },
+      env: { ...process.env, PATH: envPath, CALLS: calls, RESPONSE: response, STATUS: String(status), CLOUDFLARE_D1_DATABASE_ID: 'test-id' },
     });
-    return { ...result, calls: readFileSync(calls, 'utf8').trim().split('\n') };
+    const recordedCalls = existsSync(calls) ? readFileSync(calls, 'utf8').trim().split('\n') : [];
+    return { ...result, calls: recordedCalls };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
