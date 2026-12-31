@@ -17,10 +17,13 @@ To add products by voice, create or select a list, open **Manage items**, and
 start recording. Say products separated by “and” (or “și” in Romanian), for
 example “two kg apples and one liter milk”. Stop recording, review or edit the
 recognized text, and choose **Add recognized products**. Quantities default to
-one; commas and new lines also separate products. Speech recognition requires a
-supported browser, microphone permission, and typically HTTPS. Availability
-varies, including in the Android WebView; manual entry remains available.
-The browser's speech service may receive the recording.
+one; commas and new lines also separate products. In a browser, speech
+recognition requires a supported browser, microphone permission, and HTTPS
+(or localhost). On Android, the app requests microphone permission and uses
+an installed Android speech recognition service. Recognition may require an
+internet connection. If recognition is unavailable, you can type or use
+keyboard dictation in the recognized-products box. The recognition service may
+receive the recording.
 
 ## Android app
 
@@ -38,12 +41,13 @@ npm run open:android
 Replace the example with the actual HTTPS origin of your Cloudflare Worker or
 custom domain (no path, credentials, query or fragment). The URL is embedded
 when syncing; rerun `npm run sync` with the correct URL before every Android
-Studio or Gradle build, including after changing environments. Never use a
-placeholder URL for a release. To build a debug APK from the command line,
-run `cd android && ./gradlew assembleDebug` after syncing. The app needs an
-internet connection. Links to other hosts open outside the app; cleartext traffic
-and mixed content are not enabled. Keep release signing keys and passwords
-outside the repository.
+Studio or Gradle build, including after changing environments. Deploy web
+changes as well as installing a newly built APK when updating voice features.
+Never use a placeholder URL for a release. To build a debug APK from the
+command line, run `cd android && ./gradlew assembleDebug` after syncing. The app
+needs an internet connection. Links to other hosts open outside the app;
+cleartext traffic and mixed content are not enabled. Keep release signing keys
+and passwords outside the repository.
 
 ## Deploy to Cloudflare
 

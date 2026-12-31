@@ -696,9 +696,13 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   );
   assert.equal(await page.evaluate(`document.querySelector('#shopping-products li input').checked`), true);
   await page.evaluate(`document.querySelector('#close-shopping').click(); document.querySelector('#manage-items').click()`);
+  assert.equal(await page.evaluate(`document.querySelector('#items-view').contains(document.querySelector('#voice-record')) && document.querySelector('#voice-record').getClientRects().length > 0`), true);
   await page.evaluate(`document.querySelector('#voice-record').click()`);
   assert.equal(await page.evaluate(`window.recognizer.lang`), 'en-US');
   assert.equal(await page.evaluate(`document.querySelector('#voice-add').disabled`), true);
+  await page.evaluate(`window.recognizer.onerror({ error: 'not-allowed' }); window.recognizer.onend()`);
+  assert.equal(await page.evaluate(`document.querySelector('#voice-message').dataset.messageKey`), 'voicePermission');
+  await page.evaluate(`document.querySelector('#voice-record').click()`);
   await page.evaluate(`(() => {
     const result = [{ transcript: 'two kg apples and one liter milk' }];
     result.isFinal = true;
@@ -773,4 +777,36 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   );
   assert.equal(await page.evaluate(`document.querySelector('#header-user').hidden`), true);
   assert.equal(await page.evaluate(`document.querySelector('#header-username').textContent`), '');
+
+  await page.command('Page.addScriptToEvaluateOnNewDocument', { source: `
+    window.nativeVoiceEvents = {};
+    window.nativeVoiceCalls = [];
+    window.Capacitor = {
+      isNativePlatform: () => true,
+      Plugins: { VoiceRecognition: {
+        addListener(name, listener) {
+          window.nativeVoiceEvents[name] = listener;
+          return { remove() { delete window.nativeVoiceEvents[name]; } };
+        },
+        async start(options) { window.nativeVoiceCalls.push(['start', options.language]); },
+        async stop() {
+          window.nativeVoiceCalls.push(['stop']);
+          window.nativeVoiceEvents.result({ text: 'două mere' });
+          window.nativeVoiceEvents.end({});
+        },
+        async abort() { window.nativeVoiceCalls.push(['abort']); },
+      } },
+    };
+  ` });
+  await page.command('Page.navigate', { url: appUrl });
+  await waitFor(() => page.evaluate(`document.querySelector('#list-directory button')?.textContent === 'Weekly'`), 'native app list');
+  await page.evaluate(`document.querySelector('#list-directory button').click(); document.querySelector('#manage-items').click()`);
+  assert.equal(await page.evaluate(`document.querySelector('#voice-record').getClientRects().length > 0`), true);
+  await page.evaluate(`document.querySelector('#voice-record').click()`);
+  await waitFor(() => page.evaluate(`window.nativeVoiceCalls.length === 1`), 'native voice start');
+  assert.deepEqual(await page.evaluate(`window.nativeVoiceCalls`), [['start', 'ro-RO']]);
+  await page.evaluate(`document.querySelector('#voice-record').click()`);
+  await waitFor(() => page.evaluate(`document.querySelector('#voice-transcript').value === 'două mere'`), 'native voice transcript');
+  await page.evaluate(`document.querySelector('#voice-add').click()`);
+  await waitFor(() => fake.api.list.items.some((item) => item.name === 'mere' && item.quantity === 2), 'native voice product saved');
 });

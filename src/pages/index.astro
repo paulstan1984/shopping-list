@@ -58,8 +58,14 @@ const translations = {
     quantity: 'Cantitate', unit: 'Unitate (opțional)', addProduct: 'Adaugă produsul',
     voiceTitle: 'Adaugă produse prin voce', voiceIntro: 'Spune produse separate prin „și” sau prin pauze. De exemplu: două kg de mere și un litru de lapte. Verifică textul înainte de adăugare.',
     voiceStart: 'Începe înregistrarea', voiceStop: 'Oprește înregistrarea', voiceTranscript: 'Produse recunoscute (separate prin virgulă sau pe rânduri)', voiceAdd: 'Adaugă produsele recunoscute',
-    voiceUnsupported: 'Recunoașterea vocală nu este disponibilă în acest browser. Poți introduce produsele manual.', voiceListening: 'Ascultă…', voiceError: 'Recunoașterea vocală a eșuat. Verifică permisiunea microfonului și încearcă din nou.',
-    voiceEmpty: 'Introdu produse și cantități valide înainte de adăugare.', voicePrivacy: 'Recunoașterea vocală poate trimite înregistrarea către serviciul browserului.',
+    voiceUnsupported: 'Recunoașterea vocală nu este disponibilă pe acest dispozitiv. Poți introduce produsele manual.', voiceListening: 'Ascultă…', voiceError: 'Recunoașterea vocală a eșuat. Încearcă din nou.',
+    voicePermission: 'Permite accesul la microfon în setările browserului sau ale aplicației și încearcă din nou.',
+    voiceMicrophone: 'Microfonul nu este disponibil. Verifică dacă este conectat și dacă nu este folosit de altă aplicație.',
+    voiceNetwork: 'Serviciul de recunoaștere vocală nu este disponibil. Verifică conexiunea la internet și încearcă din nou.',
+    voiceNoSpeech: 'Nu am auzit nimic. Încearcă din nou și vorbește după pornirea înregistrării.',
+    voiceLanguage: 'Limba selectată nu este disponibilă în serviciul de recunoaștere vocală al dispozitivului.',
+    voiceBusy: 'Recunoașterea vocală este ocupată. Așteaptă și încearcă din nou.',
+    voiceEmpty: 'Introdu produse și cantități valide înainte de adăugare.', voicePrivacy: 'Recunoașterea vocală poate trimite înregistrarea către serviciul de recunoaștere.',
     noProducts: 'Nu există produse în această listă.', noUnboughtProducts: 'Nu există produse necumpărate.', unboughtOnly: 'Doar produse necumpărate',
     renameList: 'Redenumește lista', deleteList: 'Șterge lista', confirmDelete: 'Ștergi această listă?',
     bought: 'Cumpărat', saveProduct: 'Salvează', removeProduct: 'Șterge',
@@ -130,8 +136,14 @@ const translations = {
     quantity: 'Quantity', unit: 'Unit (optional)', addProduct: 'Add product',
     voiceTitle: 'Add products by voice', voiceIntro: 'Say products separated by “and” or pauses. For example: two kg apples and one liter milk. Review the text before adding.',
     voiceStart: 'Start recording', voiceStop: 'Stop recording', voiceTranscript: 'Recognized products (separated by commas or lines)', voiceAdd: 'Add recognized products',
-    voiceUnsupported: 'Speech recognition is not available in this browser. You can enter products manually.', voiceListening: 'Listening…', voiceError: 'Speech recognition failed. Check microphone permission and try again.',
-    voiceEmpty: 'Enter valid products and quantities before adding.', voicePrivacy: 'Speech recognition may send your recording to the browser’s service.',
+    voiceUnsupported: 'Speech recognition is not available on this device. You can enter products manually.', voiceListening: 'Listening…', voiceError: 'Speech recognition failed. Please try again.',
+    voicePermission: 'Allow microphone access in your browser or app settings and try again.',
+    voiceMicrophone: 'The microphone is unavailable. Check that it is connected and not in use by another app.',
+    voiceNetwork: 'The speech recognition service is unavailable. Check your internet connection and try again.',
+    voiceNoSpeech: 'No speech was heard. Try again and speak after recording starts.',
+    voiceLanguage: 'The selected language is unavailable in your device’s speech recognition service.',
+    voiceBusy: 'Speech recognition is busy. Wait and try again.',
+    voiceEmpty: 'Enter valid products and quantities before adding.', voicePrivacy: 'Speech recognition may send your recording to the recognition service.',
     noProducts: 'There are no products in this list.', noUnboughtProducts: 'There are no unbought products.', unboughtOnly: 'Unbought only',
     renameList: 'Rename list', deleteList: 'Delete list', confirmDelete: 'Delete this list?',
     bought: 'Bought', saveProduct: 'Save', removeProduct: 'Remove',
@@ -204,16 +216,6 @@ const translations = {
               <input id="setup-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required />
               <button class="secondary-button" type="submit" data-copy="createAdmin">{translations.ro.createAdmin}</button>
             </form>
-          </section>
-          <section class="items-editor" aria-labelledby="voice-title">
-            <h2 id="voice-title" data-copy="voiceTitle">{translations.ro.voiceTitle}</h2>
-            <p data-copy="voiceIntro">{translations.ro.voiceIntro}</p>
-            <p data-copy="voicePrivacy">{translations.ro.voicePrivacy}</p>
-            <button class="secondary-button" id="voice-record" type="button" data-copy="voiceStart">{translations.ro.voiceStart}</button>
-            <p class="message" id="voice-message" role="status" aria-live="polite"></p>
-            <label for="voice-transcript" data-copy="voiceTranscript">{translations.ro.voiceTranscript}</label>
-            <textarea id="voice-transcript" rows="3"></textarea>
-            <button class="primary-button" id="voice-add" type="button" data-copy="voiceAdd">{translations.ro.voiceAdd}</button>
           </section>
         </div>
       </section>
@@ -335,6 +337,16 @@ const translations = {
             <button class="primary-button" type="submit" data-copy="addProduct">{translations.ro.addProduct}</button>
           </form>
         </section>
+        <section class="items-editor" aria-labelledby="voice-title">
+          <h2 id="voice-title" data-copy="voiceTitle">{translations.ro.voiceTitle}</h2>
+          <p data-copy="voiceIntro">{translations.ro.voiceIntro}</p>
+          <p data-copy="voicePrivacy">{translations.ro.voicePrivacy}</p>
+          <button class="secondary-button" id="voice-record" type="button" data-copy="voiceStart">{translations.ro.voiceStart}</button>
+          <p class="message" id="voice-message" role="status" aria-live="polite"></p>
+          <label for="voice-transcript" data-copy="voiceTranscript">{translations.ro.voiceTranscript}</label>
+          <textarea id="voice-transcript" rows="3"></textarea>
+          <button class="primary-button" id="voice-add" type="button" data-copy="voiceAdd">{translations.ro.voiceAdd}</button>
+        </section>
         <label class="filter-label"><input id="unbought-only" type="checkbox" /> <span data-copy="unboughtOnly">{translations.ro.unboughtOnly}</span></label>
         <p class="empty-state" id="products-empty" data-copy="noProducts">{translations.ro.noProducts}</p>
         <ul id="products-list"></ul>
@@ -344,6 +356,7 @@ const translations = {
 
     <script type="module" define:vars={{ translations }}>
       import { parseVoiceItems } from '/voice.js';
+      import { createNativeSpeechRecognition } from '/native-voice.js';
       const authView = document.querySelector('#auth-view');
       const dashboardView = document.querySelector('#dashboard-view');
       const authMessage = document.querySelector('#auth-message');
@@ -408,7 +421,7 @@ const translations = {
         if (recognition && nextLocale !== locale) {
           const active = recognition;
           recognition = null;
-          active.abort();
+          abortVoice(active);
           setMessage(document.querySelector('#voice-message'));
         }
         captureItemDrafts();
@@ -816,7 +829,7 @@ const translations = {
           if (recognition) {
             const active = recognition;
             recognition = null;
-            active.abort();
+            abortVoice(active);
             updateVoiceButton();
           }
           document.querySelector('#voice-transcript').value = '';
@@ -1089,7 +1102,42 @@ const translations = {
       const voiceTranscript = document.querySelector('#voice-transcript');
       const voiceMessage = document.querySelector('#voice-message');
       const voiceAdd = document.querySelector('#voice-add');
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const nativeVoice = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.VoiceRecognition;
+      const SpeechRecognition = nativeVoice
+        ? createNativeSpeechRecognition(nativeVoice)
+        : window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      function voiceErrorKey(code) {
+        const errors = {
+          'not-allowed': 'voicePermission',
+          'service-not-allowed': 'voicePermission',
+          'audio-capture': 'voiceMicrophone',
+          network: 'voiceNetwork',
+          'no-speech': 'voiceNoSpeech',
+          'not-supported': 'voiceUnsupported',
+          unavailable: 'voiceUnsupported',
+          'service-error': 'voiceNetwork',
+          'language-not-supported': 'voiceLanguage',
+          'language-unavailable': 'voiceLanguage',
+          busy: 'voiceBusy',
+        };
+        return errors[code] || 'voiceError';
+      }
+
+      function voiceOperationFailed(active, error) {
+        if (recognition !== active) return;
+        recognition = null;
+        updateVoiceButton();
+        setMessage(voiceMessage, voiceErrorKey(error?.code || error?.error));
+      }
+
+      function abortVoice(active) {
+        try {
+          Promise.resolve(active.abort()).catch((error) => console.error('Unable to cancel voice recognition', error));
+        } catch (error) {
+          console.error('Unable to cancel voice recognition', error);
+        }
+      }
 
       function updateVoiceButton() {
         voiceRecord.dataset.copy = recognition ? 'voiceStop' : 'voiceStart';
@@ -1106,7 +1154,17 @@ const translations = {
       }
       voiceRecord.addEventListener('click', () => {
         if (recognition) {
-          recognition.stop();
+          const active = recognition;
+          const stopFailed = (error) => {
+            if (recognition !== active) return;
+            voiceOperationFailed(active, error);
+            abortVoice(active);
+          };
+          try {
+            Promise.resolve(active.stop()).catch(stopFailed);
+          } catch (error) {
+            stopFailed(error);
+          }
           return;
         }
         const active = new SpeechRecognition();
@@ -1123,8 +1181,9 @@ const translations = {
             }
           }
         };
-        active.onerror = () => {
-          if (recognition === active) setMessage(voiceMessage, 'voiceError');
+        active.onerror = (event) => {
+          if (recognition !== active) return;
+          setMessage(voiceMessage, voiceErrorKey(event.error));
         };
         active.onend = () => {
           if (recognition !== active) return;
@@ -1133,13 +1192,12 @@ const translations = {
           if (voiceMessage.dataset.messageKey === 'voiceListening') setMessage(voiceMessage);
         };
         try {
-          active.start();
+          const started = active.start();
           setMessage(voiceMessage, 'voiceListening');
           updateVoiceButton();
-        } catch {
-          recognition = null;
-          updateVoiceButton();
-          setMessage(voiceMessage, 'voiceError');
+          Promise.resolve(started).catch((error) => voiceOperationFailed(active, error));
+        } catch (error) {
+          voiceOperationFailed(active, error);
         }
       });
       voiceAdd.addEventListener('click', async () => {
