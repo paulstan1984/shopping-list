@@ -56,6 +56,10 @@ const translations = {
     noLists: 'Nu există liste încă. Creează prima listă pentru a începe.', chooseList: 'Alege o listă pentru a vedea produsele.',
     products: 'Produse', productName: 'Numele produsului',
     quantity: 'Cantitate', unit: 'Unitate (opțional)', addProduct: 'Adaugă produsul',
+    voiceTitle: 'Adaugă produse prin voce', voiceIntro: 'Spune produse separate prin „și” sau prin pauze. De exemplu: două kg de mere și un litru de lapte. Verifică textul înainte de adăugare.',
+    voiceStart: 'Începe înregistrarea', voiceStop: 'Oprește înregistrarea', voiceTranscript: 'Produse recunoscute (separate prin virgulă sau pe rânduri)', voiceAdd: 'Adaugă produsele recunoscute',
+    voiceUnsupported: 'Recunoașterea vocală nu este disponibilă în acest browser. Poți introduce produsele manual.', voiceListening: 'Ascultă…', voiceError: 'Recunoașterea vocală a eșuat. Verifică permisiunea microfonului și încearcă din nou.',
+    voiceEmpty: 'Introdu produse și cantități valide înainte de adăugare.', voicePrivacy: 'Recunoașterea vocală poate trimite înregistrarea către serviciul browserului.',
     noProducts: 'Nu există produse în această listă.', noUnboughtProducts: 'Nu există produse necumpărate.', unboughtOnly: 'Doar produse necumpărate',
     renameList: 'Redenumește lista', deleteList: 'Șterge lista', confirmDelete: 'Ștergi această listă?',
     bought: 'Cumpărat', saveProduct: 'Salvează', removeProduct: 'Șterge',
@@ -124,6 +128,10 @@ const translations = {
     noLists: 'There are no lists yet. Create your first list to get started.', chooseList: 'Choose a list to see its products.',
     products: 'Products', productName: 'Product name',
     quantity: 'Quantity', unit: 'Unit (optional)', addProduct: 'Add product',
+    voiceTitle: 'Add products by voice', voiceIntro: 'Say products separated by “and” or pauses. For example: two kg apples and one liter milk. Review the text before adding.',
+    voiceStart: 'Start recording', voiceStop: 'Stop recording', voiceTranscript: 'Recognized products (separated by commas or lines)', voiceAdd: 'Add recognized products',
+    voiceUnsupported: 'Speech recognition is not available in this browser. You can enter products manually.', voiceListening: 'Listening…', voiceError: 'Speech recognition failed. Check microphone permission and try again.',
+    voiceEmpty: 'Enter valid products and quantities before adding.', voicePrivacy: 'Speech recognition may send your recording to the browser’s service.',
     noProducts: 'There are no products in this list.', noUnboughtProducts: 'There are no unbought products.', unboughtOnly: 'Unbought only',
     renameList: 'Rename list', deleteList: 'Delete list', confirmDelete: 'Delete this list?',
     bought: 'Bought', saveProduct: 'Save', removeProduct: 'Remove',
@@ -196,6 +204,16 @@ const translations = {
               <input id="setup-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required />
               <button class="secondary-button" type="submit" data-copy="createAdmin">{translations.ro.createAdmin}</button>
             </form>
+          </section>
+          <section class="items-editor" aria-labelledby="voice-title">
+            <h2 id="voice-title" data-copy="voiceTitle">{translations.ro.voiceTitle}</h2>
+            <p data-copy="voiceIntro">{translations.ro.voiceIntro}</p>
+            <p data-copy="voicePrivacy">{translations.ro.voicePrivacy}</p>
+            <button class="secondary-button" id="voice-record" type="button" data-copy="voiceStart">{translations.ro.voiceStart}</button>
+            <p class="message" id="voice-message" role="status" aria-live="polite"></p>
+            <label for="voice-transcript" data-copy="voiceTranscript">{translations.ro.voiceTranscript}</label>
+            <textarea id="voice-transcript" rows="3"></textarea>
+            <button class="primary-button" id="voice-add" type="button" data-copy="voiceAdd">{translations.ro.voiceAdd}</button>
           </section>
         </div>
       </section>
@@ -324,7 +342,8 @@ const translations = {
 
     </main>
 
-    <script define:vars={{ translations }}>
+    <script type="module" define:vars={{ translations }}>
+      import { parseVoiceItems } from '/voice.js';
       const authView = document.querySelector('#auth-view');
       const dashboardView = document.querySelector('#dashboard-view');
       const authMessage = document.querySelector('#auth-message');
@@ -354,6 +373,8 @@ const translations = {
       const pendingItemEdits = new Map();
       const addProductDrafts = new Map();
       let addProductListId = null;
+      let recognition = null;
+      let voiceSaving = false;
 
       function copy() {
         return translations[locale];
@@ -384,10 +405,17 @@ const translations = {
 
       function setLanguage(nextLocale, persist = true) {
         const previousLocale = locale;
+        if (recognition && nextLocale !== locale) {
+          const active = recognition;
+          recognition = null;
+          active.abort();
+          setMessage(document.querySelector('#voice-message'));
+        }
         captureItemDrafts();
         const addQuantityDraft = document.querySelector('#product-quantity').value;
         locale = nextLocale === 'en' ? 'en' : 'ro';
         const text = copy();
+        updateVoiceButton();
         document.documentElement.lang = locale;
         document.title = text.title;
         metaDescription.setAttribute('content', text.description);
@@ -406,7 +434,7 @@ const translations = {
         document.querySelectorAll('[data-disable-account]').forEach((element) => {
           element.textContent = text.disableAccount;
         });
-        [authMessage, accountMessage, document.querySelector('#list-message'), document.querySelector('#shopping-message'), document.querySelector('#items-message')].forEach((element) => {
+        [authMessage, accountMessage, document.querySelector('#list-message'), document.querySelector('#shopping-message'), document.querySelector('#items-message'), document.querySelector('#voice-message')].forEach((element) => {
           element.textContent = text[element.dataset.messageKey] || element.dataset.messageKey || '';
         });
         if (currentUser) {
@@ -784,12 +812,23 @@ const translations = {
 
       function setItemManagement(enabled, moveFocus = true) {
         itemManagementMode = Boolean(enabled && selectedList);
+        if (!itemManagementMode) {
+          if (recognition) {
+            const active = recognition;
+            recognition = null;
+            active.abort();
+            updateVoiceButton();
+          }
+          document.querySelector('#voice-transcript').value = '';
+          setMessage(document.querySelector('#voice-message'));
+        }
         document.querySelector('#items-view').hidden = !itemManagementMode;
         dashboardView.hidden = itemManagementMode;
         document.querySelector('.topbar').hidden = false;
         if (itemManagementMode) {
           document.querySelector('#items-title').textContent = selectedList.name;
           setItemControlsDisabled(listControlsLocked);
+          if (!SpeechRecognition) setMessage(voiceMessage, 'voiceUnsupported');
           if (moveFocus) document.querySelector('#items-title').focus();
         } else if (moveFocus && selectedList) {
           document.querySelector('#manage-items').focus();
@@ -1046,6 +1085,92 @@ const translations = {
       document.querySelector('#items-logout').addEventListener('click', () => document.querySelector('#logout-button').click());
       document.querySelector('#shopping-unbought-only').addEventListener('change', renderShopping);
       document.querySelector('#unbought-only').addEventListener('change', renderLists);
+      const voiceRecord = document.querySelector('#voice-record');
+      const voiceTranscript = document.querySelector('#voice-transcript');
+      const voiceMessage = document.querySelector('#voice-message');
+      const voiceAdd = document.querySelector('#voice-add');
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      function updateVoiceButton() {
+        voiceRecord.dataset.copy = recognition ? 'voiceStop' : 'voiceStart';
+        voiceRecord.textContent = copy()[voiceRecord.dataset.copy];
+        voiceRecord.disabled = voiceSaving || !SpeechRecognition;
+        voiceAdd.disabled = voiceSaving || Boolean(recognition);
+        document.querySelector('#close-items').disabled = voiceSaving;
+        document.querySelector('#items-logout').disabled = voiceSaving;
+      }
+
+      if (!SpeechRecognition) {
+        updateVoiceButton();
+        setMessage(voiceMessage, 'voiceUnsupported');
+      }
+      voiceRecord.addEventListener('click', () => {
+        if (recognition) {
+          recognition.stop();
+          return;
+        }
+        const active = new SpeechRecognition();
+        recognition = active;
+        active.lang = locale === 'ro' ? 'ro-RO' : 'en-US';
+        active.continuous = true;
+        active.interimResults = false;
+        active.onresult = (event) => {
+          if (recognition !== active) return;
+          for (let i = event.resultIndex; i < event.results.length; i += 1) {
+            if (event.results[i].isFinal) {
+              const text = event.results[i][0].transcript.trim();
+              if (text) voiceTranscript.value += `${voiceTranscript.value.trim() ? '\n' : ''}${text}`;
+            }
+          }
+        };
+        active.onerror = () => {
+          if (recognition === active) setMessage(voiceMessage, 'voiceError');
+        };
+        active.onend = () => {
+          if (recognition !== active) return;
+          recognition = null;
+          updateVoiceButton();
+          if (voiceMessage.dataset.messageKey === 'voiceListening') setMessage(voiceMessage);
+        };
+        try {
+          active.start();
+          setMessage(voiceMessage, 'voiceListening');
+          updateVoiceButton();
+        } catch {
+          recognition = null;
+          updateVoiceButton();
+          setMessage(voiceMessage, 'voiceError');
+        }
+      });
+      voiceAdd.addEventListener('click', async () => {
+        if (voiceSaving || recognition || !selectedList) return;
+        const items = parseVoiceItems(voiceTranscript.value, locale);
+        if (!items) {
+          setMessage(voiceMessage, 'voiceEmpty');
+          return;
+        }
+        const listId = selectedList.id;
+        const session = listSession;
+        voiceSaving = true;
+        voiceAdd.disabled = true;
+        voiceTranscript.disabled = true;
+        updateVoiceButton();
+        setMessage(voiceMessage);
+        try {
+          for (let i = 0; i < items.length; i += 1) {
+            if (session !== listSession || selectedList?.id !== listId || !itemManagementMode) break;
+            const { name, quantity, unit } = items[i];
+            if (!await mutate({ type: 'add', name, quantity, unit }, undefined, listId)) break;
+            if (session !== listSession || selectedList?.id !== listId || !itemManagementMode) break;
+            voiceTranscript.value = items.slice(i + 1).map((item) => item.source).join('\n');
+          }
+        } finally {
+          voiceSaving = false;
+          voiceAdd.disabled = false;
+          voiceTranscript.disabled = false;
+          updateVoiceButton();
+        }
+      });
       document.querySelector('#add-product-form').addEventListener('submit', async (event) => {
         event.preventDefault();
         const form = event.currentTarget;
@@ -1413,7 +1538,8 @@ const translations = {
   }
 
   button,
-  input {
+  input,
+  textarea {
     font: inherit;
   }
 
@@ -1562,7 +1688,8 @@ const translations = {
     font-weight: 650;
   }
 
-  input {
+  input,
+  textarea {
     width: 100%;
     min-height: 3rem;
     padding: 0.65rem 0.8rem;
@@ -1572,7 +1699,8 @@ const translations = {
     color: inherit;
   }
 
-  input:focus {
+  input:focus,
+  textarea:focus {
     border-color: #4f9367;
   }
 

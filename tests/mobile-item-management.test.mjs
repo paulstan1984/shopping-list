@@ -123,6 +123,7 @@ function makeFakeApi() {
     },
     nextItemId: 0,
     failNextMutation: null,
+    failMutationNumber: 0,
     conflictNextMutation: false,
     delayNextMutation: 0,
     delayNextListRequest: 0,
@@ -171,9 +172,10 @@ function makeFakeApi() {
         api.delayNextMutation = 0;
         await delay(milliseconds);
       }
-      if (api.failNextMutation) {
-        const error = api.failNextMutation;
+      if (api.failNextMutation || api.failMutationNumber === api.mutations.length) {
+        const error = api.failNextMutation || 'generic';
         api.failNextMutation = null;
+        api.failMutationNumber = 0;
         status = error === 'conflict' ? 409 : 500;
         payload = error === 'conflict'
           ? { error, list: api.list }
@@ -324,6 +326,14 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   await page.command('Fetch.enable', {
     patterns: [{ urlPattern: '*/api/*', requestStage: 'Request' }],
   });
+  await page.command('Page.addScriptToEvaluateOnNewDocument', { source: `
+    window.SpeechRecognition = class {
+      constructor() { window.recognizer = this; }
+      start() {}
+      stop() { this.onend(); }
+      abort() { this.aborted = true; this.onend(); }
+    };
+  ` });
   await page.command('Emulation.setDeviceMetricsOverride', {
     width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
   });
@@ -686,6 +696,44 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   );
   assert.equal(await page.evaluate(`document.querySelector('#shopping-products li input').checked`), true);
   await page.evaluate(`document.querySelector('#close-shopping').click(); document.querySelector('#manage-items').click()`);
+  await page.evaluate(`document.querySelector('#voice-record').click()`);
+  assert.equal(await page.evaluate(`window.recognizer.lang`), 'en-US');
+  assert.equal(await page.evaluate(`document.querySelector('#voice-add').disabled`), true);
+  await page.evaluate(`(() => {
+    const result = [{ transcript: 'two kg apples and one liter milk' }];
+    result.isFinal = true;
+    window.recognizer.onresult({ resultIndex: 0, results: [result] });
+    document.querySelector('#voice-record').click();
+  })()`);
+  assert.equal(await page.evaluate(`document.querySelector('#voice-transcript').value`), 'two kg apples and one liter milk');
+  fake.api.failNextMutation = 'generic';
+  await page.evaluate(`document.querySelector('#voice-add').click()`);
+  await waitFor(() => page.evaluate(`document.querySelector('#items-message').dataset.messageKey === 'error_generic'`), 'voice save failure');
+  assert.equal(await page.evaluate(`document.querySelector('#voice-transcript').value`), 'two kg apples and one liter milk');
+  await page.evaluate(`document.querySelector('#voice-add').click()`);
+  await waitFor(() => fake.api.list.items.some((item) => item.name === 'milk'), 'voice products saved');
+  assert.deepEqual(fake.api.mutations.slice(-2), [
+    { type: 'add', name: 'apples', quantity: 2, unit: 'kg' },
+    { type: 'add', name: 'milk', quantity: 1, unit: 'liter' },
+  ]);
+  await waitFor(() => page.evaluate(`document.querySelector('#voice-transcript').value === ''`), 'voice transcript cleared');
+  fake.api.failMutationNumber = fake.api.mutations.length + 2;
+  fake.api.delayNextMutation = 300;
+  await page.evaluate(`document.querySelector('#voice-transcript').value = 'bread and 3 eggs'; document.querySelector('#voice-add').click()`);
+  assert.equal(await page.evaluate(`document.querySelector('#close-items').disabled && document.querySelector('#items-logout').disabled`), true);
+  await waitFor(() => page.evaluate(`document.querySelector('#items-message').dataset.messageKey === 'error_generic' && !document.querySelector('#voice-add').disabled`), 'partial voice save failure');
+  assert.equal(await page.evaluate(`document.querySelector('#voice-transcript').value`), '3 eggs');
+  assert.equal(fake.api.list.items.filter((item) => item.name === 'bread').length, 1);
+  await page.evaluate(`document.querySelector('#voice-add').click()`);
+  await waitFor(() => page.evaluate(`document.querySelector('#voice-transcript').value === ''`), 'remaining voice product saved');
+  assert.equal(fake.api.list.items.filter((item) => item.name === 'bread').length, 1);
+  assert.equal(fake.api.list.items.find((item) => item.name === 'eggs').quantity, 3);
+  await page.evaluate(`document.querySelector('#voice-record').click(); document.querySelector('#close-items').click()`);
+  assert.equal(await page.evaluate(`window.recognizer.aborted`), true);
+  await page.evaluate(`document.querySelector('#manage-items').click()`);
+  await page.evaluate(`document.querySelector('#voice-record').click(); document.querySelector('.language-switch').click()`);
+  assert.equal(await page.evaluate(`window.recognizer.aborted`), true);
+  assert.equal(await page.evaluate(`document.querySelector('#voice-record').textContent`), 'Începe înregistrarea');
   await page.evaluate(`document.querySelector('#items-logout').click()`);
   await waitFor(
     () => page.evaluate(`!document.querySelector('#auth-view').hidden && document.querySelector('#items-view').hidden`),
