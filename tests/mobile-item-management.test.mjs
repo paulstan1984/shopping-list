@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import net from 'node:net';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -124,6 +125,7 @@ function makeFakeApi() {
     failNextMutation: null,
     conflictNextMutation: false,
     delayNextMutation: 0,
+    delayNextListRequest: 0,
     locale: 'ro',
     mutations: [],
     requests: [],
@@ -149,7 +151,12 @@ function makeFakeApi() {
     } else if (url.pathname === '/api/users') {
       payload = { users: [] };
     } else if (url.pathname === '/api/lists' && method === 'GET') {
-      payload = { lists: [api.list, api.otherList] };
+      payload = structuredClone({ lists: [api.list, api.otherList] });
+      if (api.delayNextListRequest) {
+        const milliseconds = api.delayNextListRequest;
+        api.delayNextListRequest = 0;
+        await delay(milliseconds);
+      }
     } else if (url.pathname === '/api/lists' && method === 'POST') {
       status = 400;
       payload = { error: 'invalid_request' };
@@ -274,7 +281,7 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
     }
   }, 'Astro dev server', 60000);
 
-  profilePath = await mkdtemp(path.join(root, 'tests', '.item-screen-browser-'));
+  profilePath = await mkdtemp(path.join(tmpdir(), 'item-screen-browser-'));
   browser = spawn(browserPath, [
     '--headless=new',
     '--no-first-run',
@@ -330,7 +337,7 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   );
   assert.equal(await page.evaluate(`document.querySelector('#items-title').textContent`), 'Weekly');
   assert.equal(await page.evaluate(`document.documentElement.lang`), 'ro');
-  assert.equal(await page.evaluate(`document.querySelector('#items-refresh').hidden`), true);
+  assert.equal(await page.evaluate(`document.querySelector('#refresh-list, #items-refresh, #shopping-refresh')`), null);
   await page.command('Emulation.setDeviceMetricsOverride', {
     width: 320, height: 640, deviceScaleFactor: 1, mobile: true,
   });
@@ -369,6 +376,33 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
     type: 'add', name: 'Oat milk', quantity: 2, unit: 'cartons',
   });
   await waitFor(() => page.evaluate(`document.querySelector('#items-view').getAttribute('aria-busy') === 'false'`), 'add completion');
+
+  await page.evaluate(`(() => {
+    const input = document.querySelector('#products-list li input[name="name"]');
+    input.focus();
+    input.value = 'Draft';
+    input.setSelectionRange(2, 2);
+  })()`);
+  fake.api.otherList = { ...fake.api.otherList, name: 'Updated elsewhere', revision: 1 };
+  await waitFor(
+    () => page.evaluate(`Array.from(document.querySelectorAll('#list-directory button')).some((button) => button.textContent === 'Updated elsewhere')`),
+    'automatic list refresh',
+  );
+  assert.deepEqual(await page.evaluate(`(() => {
+    const input = document.querySelector('#products-list li input[name="name"]');
+    return { value: input.value, focused: document.activeElement === input, cursor: input.selectionStart };
+  })()`), { value: 'Draft', focused: true, cursor: 2 });
+  await page.evaluate(`(() => {
+    const input = document.querySelector('#products-list li input[name="name"]');
+    input.value = 'Oat milk';
+    input.blur();
+  })()`);
+  fake.api.otherList = { ...fake.api.otherList, name: 'Other', revision: 2 };
+  await page.evaluate(`window.dispatchEvent(new Event('online'))`);
+  await waitFor(
+    () => page.evaluate(`Array.from(document.querySelectorAll('#list-directory button')).some((button) => button.textContent === 'Other')`),
+    'refresh after reconnect',
+  );
 
   await page.command('Emulation.setDeviceMetricsOverride', {
     width: 320, height: 640, deviceScaleFactor: 1, mobile: true,
@@ -564,13 +598,10 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
     () => page.evaluate(`document.querySelector('#items-message').dataset.messageKey === 'error_conflict'`),
     'revision conflict',
   );
-  assert.equal(await page.evaluate(`document.querySelector('#items-refresh').hidden`), false);
-  await page.evaluate(`document.querySelector('#items-refresh').click()`);
   await waitFor(
     () => page.evaluate(`document.querySelector('#items-message').dataset.messageKey === 'unsavedChanges'`),
-    'conflict refresh',
+    'automatic conflict refresh',
   );
-  assert.equal(await page.evaluate(`document.querySelector('#items-refresh').hidden`), true);
   assert.equal(await page.evaluate(`document.querySelector('#products-list li input[name="name"]').value`), 'Unsaved change');
 
   const removeItem = `document.querySelector('#products-list li button.danger').click()`;
@@ -619,9 +650,33 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
     await page.evaluate(`document.querySelector('#items-message').textContent`),
     'Something went wrong. Please try again.',
   );
+  fake.api.delayNextListRequest = 1000;
+  await page.evaluate(`window.dispatchEvent(new Event('online'))`);
+  await waitFor(() => fake.api.delayNextListRequest === 0, 'delayed refresh request');
+  await page.evaluate(`document.querySelector('#add-product-form').requestSubmit()`);
+  await waitFor(() => fake.api.list.items.some((item) => item.name === 'Peanut butter'), 'write during refresh');
+  await delay(1200);
+  assert.equal(await page.evaluate(`document.querySelector('#products-list li input[name="name"]')?.value`), 'Peanut butter');
+  await page.evaluate(`document.querySelector('#close-items').click(); document.querySelector('#open-shopping').click()`);
+  fake.api.list = {
+    ...fake.api.list,
+    revision: fake.api.list.revision + 1,
+    items: fake.api.list.items.map((item) => ({ ...item, name: 'Updated remotely', bought: true })),
+  };
+  await page.evaluate(`window.dispatchEvent(new Event('online'))`);
+  await waitFor(
+    () => page.evaluate(`document.querySelector('#shopping-products li span')?.textContent === 'Updated remotely'`),
+    'shopping view refresh',
+  );
+  assert.equal(await page.evaluate(`document.querySelector('#shopping-products li input').checked`), true);
+  await page.evaluate(`document.querySelector('#close-shopping').click(); document.querySelector('#manage-items').click()`);
   await page.evaluate(`document.querySelector('#items-logout').click()`);
   await waitFor(
     () => page.evaluate(`!document.querySelector('#auth-view').hidden && document.querySelector('#items-view').hidden`),
     'sign out from item screen',
   );
+  const requestsAtLogout = fake.api.requests.filter((request) => request.method === 'GET' && request.path === '/api/lists').length;
+  await page.evaluate(`window.dispatchEvent(new Event('online'))`);
+  await delay(200);
+  assert.equal(fake.api.requests.filter((request) => request.method === 'GET' && request.path === '/api/lists').length, requestsAtLogout);
 });

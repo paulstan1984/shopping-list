@@ -130,8 +130,9 @@ Primary users and their sub-users share household lists. They can create,
 rename and delete lists; add, edit, check, remove and reorder products; and
 filter bought products locally. List contents are stored in Durable Objects;
 the D1 database holds the household list directory. Conflicting edits are
-rejected and can be retried after reloading the list. Real-time updates and
-offline synchronization are not yet implemented.
+rejected and can be retried after the list refreshes. Open lists refresh
+automatically every five seconds and when the app returns online or becomes
+visible. Offline synchronization is not yet implemented.
 
 Use the dedicated item-management screen to add, edit or remove products from
 the selected list. Changes to item fields are saved when you leave a field.
