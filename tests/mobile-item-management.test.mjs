@@ -141,6 +141,10 @@ function makeFakeApi() {
 
     if (url.pathname === '/api/auth/setup') {
       payload = { available: false };
+    } else if (url.pathname === '/api/auth/login' && method === 'POST') {
+      payload = { user: { id: 'admin', username: body.username, role: 'admin', locale: api.locale }, csrfToken: 'test-token' };
+    } else if (url.pathname === '/api/auth/credentials' && method === 'PATCH') {
+      payload = { success: true };
     } else if (url.pathname === '/api/auth/session' && method === 'GET') {
       payload = { user: { id: 'primary', username: 'Tester', role: 'primary', locale: api.locale } };
     } else if (url.pathname === '/api/auth/session' && method === 'PATCH') {
@@ -329,6 +333,9 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
     () => page.evaluate(`document.querySelector('#list-directory button')?.textContent === 'Weekly'`),
     'authenticated household list',
   );
+  assert.equal(await page.evaluate(`document.querySelector('#header-username').textContent`), 'Tester');
+  assert.equal(await page.evaluate(`document.querySelector('#header-user').hidden`), false);
+  assert.match(await page.evaluate(`document.querySelector('#header-user').textContent`), /Autentificat ca/);
   await page.evaluate(`document.querySelector('#list-directory button').click()`);
   await page.evaluate(`document.querySelector('#manage-items').click()`);
   await waitFor(
@@ -413,6 +420,7 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
     const boxes = controls.map((element) => element.getBoundingClientRect());
     return form.firstElementChild.classList.contains('item-handle')
       && form.lastElementChild.classList.contains('item-remove')
+      && !form.querySelector('input[type="checkbox"]')
       && !form.querySelector('button[type="submit"]')
       && boxes.every((box) => box.top < boxes[0].bottom && box.bottom > boxes[0].top)
       && boxes.every((box, index) => !index || boxes[index - 1].right <= box.left)
@@ -484,12 +492,16 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   await waitFor(() => page.evaluate(`document.querySelector('#items-message').dataset.messageKey === 'error_generic'`), 'failed blur save');
   assert.equal(await page.evaluate(`document.querySelector('#products-list li input[name="unit"]').value`), 'litres');
   assert.equal(fake.api.list.items[0].unit, 'bottles');
-  await page.evaluate(`document.querySelector('#products-list li input[type="checkbox"]').click()`);
+  await page.evaluate(`document.querySelector('#close-items').click(); document.querySelector('#open-shopping').click()`);
+  assert.equal(await page.evaluate(`document.querySelectorAll('#shopping-products input[type="checkbox"]').length`), 1);
+  await page.evaluate(`document.querySelector('#shopping-products li input[type="checkbox"]').click()`);
   await waitFor(() => fake.api.list.items[0].bought, 'checkbox after failed edit');
-  await waitFor(() => page.evaluate(`document.querySelector('#items-message').dataset.messageKey === 'unsavedChanges'`), 'unsaved warning after another change');
-  await page.evaluate(`document.querySelector('#products-list li input[type="checkbox"]').click()`);
+  await waitFor(() => page.evaluate(`document.querySelector('#shopping-message').dataset.messageKey === 'unsavedChanges'`), 'unsaved warning after another change');
+  await page.evaluate(`document.querySelector('#shopping-products li input[type="checkbox"]').click()`);
   await waitFor(() => !fake.api.list.items[0].bought, 'checkbox reset after failed edit');
   await waitFor(() => page.evaluate(`document.querySelector('#items-view').getAttribute('aria-busy') === 'false'`), 'checkbox reset after failure');
+  await page.evaluate(`document.querySelector('#close-shopping').click(); document.querySelector('#manage-items').click()`);
+  assert.equal(await page.evaluate(`document.querySelector('#products-list li input[name="unit"]').value`), 'litres');
   await page.evaluate(`(() => {
     const unit = document.querySelector('#products-list li input[name="unit"]');
     unit.focus();
@@ -502,17 +514,19 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   await page.evaluate(`(() => {
     const row = document.querySelector('#products-list li');
     const quantity = row.querySelector('input[name="quantity"]');
-    const checkbox = row.querySelector('input[type="checkbox"]');
     quantity.focus();
     quantity.value = '5';
-    checkbox.focus();
-    checkbox.click();
+    quantity.blur();
+    document.querySelector('#close-items').click();
+    document.querySelector('#open-shopping').click();
+    document.querySelector('#shopping-products li input[type="checkbox"]').click();
   })()`);
   await waitFor(() => fake.api.list.items[0].quantity === 5 && fake.api.list.items[0].bought, 'blur save followed by checkbox change');
   await waitFor(() => page.evaluate(`document.querySelector('#items-view').getAttribute('aria-busy') === 'false'`), 'checkbox completion');
-  await page.evaluate(`document.querySelector('#products-list li input[type="checkbox"]').click()`);
+  await page.evaluate(`document.querySelector('#shopping-products li input[type="checkbox"]').click()`);
   await waitFor(() => !fake.api.list.items[0].bought, 'checkbox reset');
   await waitFor(() => page.evaluate(`document.querySelector('#items-view').getAttribute('aria-busy') === 'false'`), 'checkbox reset completion');
+  await page.evaluate(`document.querySelector('#close-shopping').click(); document.querySelector('#manage-items').click()`);
 
   const editCount = fake.api.mutations.length;
   await page.evaluate(`(() => {
@@ -632,6 +646,8 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   await page.evaluate(`document.querySelector('#close-items').click()`);
   await page.evaluate(`document.querySelector('.language-switch').click()`);
   await waitFor(() => page.evaluate(`document.documentElement.lang === 'en'`), 'English locale');
+  assert.match(await page.evaluate(`document.querySelector('#header-user').textContent`), /Signed in as/);
+  assert.equal(await page.evaluate(`document.querySelector('#header-username').textContent`), 'Tester');
   assert.equal(await page.evaluate(`document.querySelector('#manage-items').textContent.trim()`), 'Manage items');
   await page.evaluate(`document.querySelector('#manage-items').click()`);
   await waitFor(() => page.evaluate(`!document.querySelector('#items-view').hidden`), 'reopened item screen');
@@ -679,4 +695,34 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   await page.evaluate(`window.dispatchEvent(new Event('online'))`);
   await delay(200);
   assert.equal(fake.api.requests.filter((request) => request.method === 'GET' && request.path === '/api/lists').length, requestsAtLogout);
+  assert.equal(await page.evaluate(`document.querySelector('#header-user').hidden`), true);
+  assert.equal(await page.evaluate(`document.querySelector('#header-username').textContent`), '');
+
+  const username = 'a'.repeat(32);
+  await page.evaluate(`(() => {
+    document.querySelector('#login-username').value = '${username}';
+    document.querySelector('#login-password').value = 'example-password';
+    document.querySelector('#login-form').requestSubmit();
+  })()`);
+  await waitFor(
+    () => page.evaluate(`document.querySelector('#header-username').textContent === '${username}'`),
+    'logged-in username in header',
+  );
+  await page.command('Emulation.setDeviceMetricsOverride', {
+    width: 320, height: 640, deviceScaleFactor: 1, mobile: true,
+  });
+  assert.equal(await page.evaluate(`document.querySelector('#header-user').hidden`), false);
+  assert.equal(await page.evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`), true);
+  await page.evaluate(`(() => {
+    document.querySelector('#credentials-current-password').value = 'example-password';
+    document.querySelector('#credentials-password').value = 'example-password';
+    document.querySelector('#credentials-confirm-password').value = 'example-password';
+    document.querySelector('#credentials-form').requestSubmit();
+  })()`);
+  await waitFor(
+    () => page.evaluate(`!document.querySelector('#auth-view').hidden`),
+    'sign out after credential change',
+  );
+  assert.equal(await page.evaluate(`document.querySelector('#header-user').hidden`), true);
+  assert.equal(await page.evaluate(`document.querySelector('#header-username').textContent`), '');
 });
