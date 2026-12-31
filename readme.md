@@ -13,6 +13,15 @@ Cloudflare, in Romanian (RO) and English (EN).
 - `npm run deploy` builds and deploys the Worker.
 - `npm test` runs the password and shopping-list operation tests.
 
+To add products by voice, create or select a list, open **Manage items**, and
+start recording. Say products separated by “and” (or “și” in Romanian), for
+example “two kg apples and one liter milk”. Stop recording, review or edit the
+recognized text, and choose **Add recognized products**. Quantities default to
+one; commas and new lines also separate products. Speech recognition requires a
+supported browser, microphone permission, and typically HTTPS. Availability
+varies, including in the Android WebView; manual entry remains available.
+The browser's speech service may receive the recording.
+
 ## Android app
 
 The Android app is a Capacitor shell that loads the deployed web app. Install

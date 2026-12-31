@@ -324,6 +324,14 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   await page.command('Fetch.enable', {
     patterns: [{ urlPattern: '*/api/*', requestStage: 'Request' }],
   });
+  await page.command('Page.addScriptToEvaluateOnNewDocument', { source: `
+    window.SpeechRecognition = class {
+      constructor() { window.recognizer = this; }
+      start() {}
+      stop() { this.onend(); }
+      abort() { this.aborted = true; this.onend(); }
+    };
+  ` });
   await page.command('Emulation.setDeviceMetricsOverride', {
     width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
   });
@@ -686,6 +694,30 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   );
   assert.equal(await page.evaluate(`document.querySelector('#shopping-products li input').checked`), true);
   await page.evaluate(`document.querySelector('#close-shopping').click(); document.querySelector('#manage-items').click()`);
+  await page.evaluate(`document.querySelector('#voice-record').click()`);
+  assert.equal(await page.evaluate(`window.recognizer.lang`), 'en-US');
+  assert.equal(await page.evaluate(`document.querySelector('#voice-add').disabled`), true);
+  await page.evaluate(`(() => {
+    const result = [{ transcript: 'two kg apples and one liter milk' }];
+    result.isFinal = true;
+    window.recognizer.onresult({ resultIndex: 0, results: [result] });
+    document.querySelector('#voice-record').click();
+  })()`);
+  assert.equal(await page.evaluate(`document.querySelector('#voice-transcript').value`), 'two kg apples and one liter milk');
+  fake.api.failNextMutation = 'generic';
+  await page.evaluate(`document.querySelector('#voice-add').click()`);
+  await waitFor(() => page.evaluate(`document.querySelector('#items-message').dataset.messageKey === 'error_generic'`), 'voice save failure');
+  assert.equal(await page.evaluate(`document.querySelector('#voice-transcript').value`), 'two kg apples and one liter milk');
+  await page.evaluate(`document.querySelector('#voice-add').click()`);
+  await waitFor(() => fake.api.list.items.some((item) => item.name === 'milk'), 'voice products saved');
+  assert.deepEqual(fake.api.mutations.slice(-2), [
+    { type: 'add', name: 'apples', quantity: 2, unit: 'kg' },
+    { type: 'add', name: 'milk', quantity: 1, unit: 'liter' },
+  ]);
+  await waitFor(() => page.evaluate(`document.querySelector('#voice-transcript').value === ''`), 'voice transcript cleared');
+  await page.evaluate(`document.querySelector('#voice-record').click(); document.querySelector('#close-items').click()`);
+  assert.equal(await page.evaluate(`window.recognizer.aborted`), true);
+  await page.evaluate(`document.querySelector('#manage-items').click()`);
   await page.evaluate(`document.querySelector('#items-logout').click()`);
   await waitFor(
     () => page.evaluate(`!document.querySelector('#auth-view').hidden && document.querySelector('#items-view').hidden`),
