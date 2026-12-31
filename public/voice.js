@@ -17,8 +17,9 @@ export function parseVoiceItems(transcript, locale) {
     const first = name.match(/^(\d+(?:[.,]\d+)?|[\p{L}]+)(?:\s+|$)/u);
     if (first) {
       const word = first[1].toLocaleLowerCase(locale);
+      const vocabulary = { ...numbers[locale === 'ro' ? 'en' : 'ro'], ...numbers[locale] };
       const value = /^\d/u.test(word) ? Number(word.replace(',', '.'))
-        : Object.hasOwn(numbers[locale] || {}, word) ? numbers[locale][word] : undefined;
+        : Object.hasOwn(vocabulary, word) ? vocabulary[word] : undefined;
       if (value !== undefined) {
         quantity = value;
         name = name.slice(first[0].length).trim();

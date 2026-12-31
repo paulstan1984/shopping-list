@@ -13,6 +13,7 @@ test('parses products, quantities and units in both supported languages', () => 
     { name: 'lapte', quantity: 1.5, unit: 'litri', source: '1,5 litri de lapte' },
     { name: 'mere', quantity: 1, unit: '', source: 'mere' },
   ]);
+  assert.equal(parseVoiceItems('două mere', 'en')[0].quantity, 2);
 });
 
 test('rejects invalid batches rather than silently dropping products', () => {

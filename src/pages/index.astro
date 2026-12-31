@@ -405,10 +405,17 @@ const translations = {
 
       function setLanguage(nextLocale, persist = true) {
         const previousLocale = locale;
+        if (recognition && nextLocale !== locale) {
+          const active = recognition;
+          recognition = null;
+          active.abort();
+          setMessage(document.querySelector('#voice-message'));
+        }
         captureItemDrafts();
         const addQuantityDraft = document.querySelector('#product-quantity').value;
         locale = nextLocale === 'en' ? 'en' : 'ro';
         const text = copy();
+        updateVoiceButton();
         document.documentElement.lang = locale;
         document.title = text.title;
         metaDescription.setAttribute('content', text.description);
@@ -1089,6 +1096,8 @@ const translations = {
         voiceRecord.textContent = copy()[voiceRecord.dataset.copy];
         voiceRecord.disabled = voiceSaving || !SpeechRecognition;
         voiceAdd.disabled = voiceSaving || Boolean(recognition);
+        document.querySelector('#close-items').disabled = voiceSaving;
+        document.querySelector('#items-logout').disabled = voiceSaving;
       }
 
       if (!SpeechRecognition) {
