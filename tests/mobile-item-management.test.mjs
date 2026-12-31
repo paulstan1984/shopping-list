@@ -139,6 +139,10 @@ function makeFakeApi() {
 
     if (url.pathname === '/api/auth/setup') {
       payload = { available: false };
+    } else if (url.pathname === '/api/auth/login' && method === 'POST') {
+      payload = { user: { id: 'admin', username: body.username, role: 'admin', locale: api.locale }, csrfToken: 'test-token' };
+    } else if (url.pathname === '/api/auth/credentials' && method === 'PATCH') {
+      payload = { success: true };
     } else if (url.pathname === '/api/auth/session' && method === 'GET') {
       payload = { user: { id: 'primary', username: 'Tester', role: 'primary', locale: api.locale } };
     } else if (url.pathname === '/api/auth/session' && method === 'PATCH') {
@@ -322,6 +326,9 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
     () => page.evaluate(`document.querySelector('#list-directory button')?.textContent === 'Weekly'`),
     'authenticated household list',
   );
+  assert.equal(await page.evaluate(`document.querySelector('#header-username').textContent`), 'Tester');
+  assert.equal(await page.evaluate(`document.querySelector('#header-user').hidden`), false);
+  assert.match(await page.evaluate(`document.querySelector('#header-user').textContent`), /Autentificat ca/);
   await page.evaluate(`document.querySelector('#list-directory button').click()`);
   await page.evaluate(`document.querySelector('#manage-items').click()`);
   await waitFor(
@@ -601,6 +608,8 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   await page.evaluate(`document.querySelector('#close-items').click()`);
   await page.evaluate(`document.querySelector('.language-switch').click()`);
   await waitFor(() => page.evaluate(`document.documentElement.lang === 'en'`), 'English locale');
+  assert.match(await page.evaluate(`document.querySelector('#header-user').textContent`), /Signed in as/);
+  assert.equal(await page.evaluate(`document.querySelector('#header-username').textContent`), 'Tester');
   assert.equal(await page.evaluate(`document.querySelector('#manage-items').textContent.trim()`), 'Manage items');
   await page.evaluate(`document.querySelector('#manage-items').click()`);
   await waitFor(() => page.evaluate(`!document.querySelector('#items-view').hidden`), 'reopened item screen');
@@ -624,4 +633,34 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
     () => page.evaluate(`!document.querySelector('#auth-view').hidden && document.querySelector('#items-view').hidden`),
     'sign out from item screen',
   );
+  assert.equal(await page.evaluate(`document.querySelector('#header-user').hidden`), true);
+  assert.equal(await page.evaluate(`document.querySelector('#header-username').textContent`), '');
+
+  const username = 'a'.repeat(32);
+  await page.evaluate(`(() => {
+    document.querySelector('#login-username').value = '${username}';
+    document.querySelector('#login-password').value = 'example-password';
+    document.querySelector('#login-form').requestSubmit();
+  })()`);
+  await waitFor(
+    () => page.evaluate(`document.querySelector('#header-username').textContent === '${username}'`),
+    'logged-in username in header',
+  );
+  await page.command('Emulation.setDeviceMetricsOverride', {
+    width: 320, height: 640, deviceScaleFactor: 1, mobile: true,
+  });
+  assert.equal(await page.evaluate(`document.querySelector('#header-user').hidden`), false);
+  assert.equal(await page.evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`), true);
+  await page.evaluate(`(() => {
+    document.querySelector('#credentials-current-password').value = 'example-password';
+    document.querySelector('#credentials-password').value = 'example-password';
+    document.querySelector('#credentials-confirm-password').value = 'example-password';
+    document.querySelector('#credentials-form').requestSubmit();
+  })()`);
+  await waitFor(
+    () => page.evaluate(`!document.querySelector('#auth-view').hidden`),
+    'sign out after credential change',
+  );
+  assert.equal(await page.evaluate(`document.querySelector('#header-user').hidden`), true);
+  assert.equal(await page.evaluate(`document.querySelector('#header-username').textContent`), '');
 });

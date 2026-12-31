@@ -4,6 +4,7 @@ const translations = {
     title: 'Lista casei — autentificare',
     description: 'Autentifică-te pentru a accesa listele gospodăriei.',
     brand: 'LISTA CASEI',
+    signedInAs: 'Autentificat ca',
     language: 'English',
     languageLabel: 'Schimbă limba în engleză',
     signInTitle: 'Bine ai revenit.',
@@ -71,6 +72,7 @@ const translations = {
     title: 'Household list — sign in',
     description: 'Sign in to access your household lists.',
     brand: 'HOUSEHOLD LIST',
+    signedInAs: 'Signed in as',
     language: 'Română',
     languageLabel: 'Schimbă limba în română',
     signInTitle: 'Welcome back.',
@@ -153,6 +155,10 @@ const translations = {
           <span class="brand-mark" aria-hidden="true">✓</span>
           <span data-copy="brand">{translations.ro.brand}</span>
         </a>
+        <span class="header-user" id="header-user" hidden>
+          <span data-copy="signedInAs">{translations.ro.signedInAs}</span>
+          <strong id="header-username"></strong>
+        </span>
         <button
           class="language-switch"
           type="button"
@@ -434,6 +440,8 @@ const translations = {
         pendingItemEdits.clear();
         setItemManagement(false, false);
         currentUser = user;
+        document.querySelector('#header-username').textContent = user.username;
+        document.querySelector('#header-user').hidden = false;
         csrfToken = getCsrfCookie() || csrfToken;
         authView.hidden = true;
         dashboardView.hidden = false;
@@ -1053,6 +1061,8 @@ const translations = {
           const result = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(result.error || 'generic');
           currentUser = null;
+          document.querySelector('#header-username').textContent = '';
+          document.querySelector('#header-user').hidden = true;
           listSession += 1;
           lists = [];
           selectedList = null;
@@ -1100,6 +1110,8 @@ const translations = {
           });
         } finally {
           currentUser = null;
+          document.querySelector('#header-username').textContent = '';
+          document.querySelector('#header-user').hidden = true;
           listSession += 1;
           lists = [];
           selectedList = null;
@@ -1368,8 +1380,15 @@ const translations = {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: .75rem;
     min-height: 5rem;
     border-bottom: 1px solid #dce3d9;
+  }
+
+  .header-user {
+    margin-left: auto;
+    text-align: right;
+    overflow-wrap: anywhere;
   }
 
   .brand,
@@ -1380,6 +1399,7 @@ const translations = {
 
   .brand {
     display: inline-flex;
+    flex-shrink: 0;
     gap: 0.65rem;
     align-items: center;
     font-size: 0.8rem;
@@ -1407,6 +1427,7 @@ const translations = {
   }
 
   .language-switch {
+    flex-shrink: 0;
     padding: 0.5rem 0.85rem;
     border: 1px solid #c9d6cb;
     background: transparent;
@@ -1787,6 +1808,17 @@ const translations = {
   }
 
   @media (max-width: 35rem) {
+    .topbar {
+      flex-wrap: wrap;
+      padding: .75rem 0;
+    }
+
+    .header-user {
+      flex-basis: 100%;
+      order: 1;
+      text-align: left;
+    }
+
     #items-view #add-product-form {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
