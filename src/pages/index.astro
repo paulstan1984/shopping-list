@@ -668,9 +668,6 @@ const translations = {
             });
           });
           form.append(handle);
-          const check = boughtCheckbox(item);
-          check.setAttribute('aria-label', `${copy().bought}: ${item.name}`);
-          form.append(check);
           const field = (labelText, name, value, maxLength) => {
             const input = document.createElement('input');
             input.name = name;
@@ -879,7 +876,6 @@ const translations = {
           input.dataset.initialValue = saved[name];
           input.setAttribute('aria-label', `${input.title}: ${item.name}`);
         }
-        form.querySelector('input[type="checkbox"]').setAttribute('aria-label', `${copy().bought}: ${item.name}`);
         form.querySelectorAll('button').forEach((button) => {
           button.setAttribute('aria-label', `${button.title}: ${item.name}`);
         });
@@ -1855,7 +1851,7 @@ const translations = {
 
   #items-view #products-list :global(form.product-row) {
     display: grid;
-    grid-template-columns: 2.5rem 1.3rem minmax(0, 3fr) minmax(0, 1.3fr) minmax(0, 1.3fr) 2.5rem;
+    grid-template-columns: 2.5rem minmax(0, 3fr) minmax(0, 1.3fr) minmax(0, 1.3fr) 2.5rem;
     align-items: center;
     gap: .2rem;
   }
@@ -1866,15 +1862,6 @@ const translations = {
     min-height: 2.75rem;
     padding: .4rem .3rem;
     font-size: 1rem;
-  }
-
-  #items-view #products-list :global(.product-row input[type="checkbox"]) {
-    width: 1.3rem;
-    height: 1.3rem;
-    min-height: 0;
-    margin: 0;
-    padding: 0;
-    accent-color: #246142;
   }
 
   #items-view #products-list :global(.product-row button) {

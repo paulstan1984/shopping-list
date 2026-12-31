@@ -386,6 +386,7 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
     const boxes = controls.map((element) => element.getBoundingClientRect());
     return form.firstElementChild.classList.contains('item-handle')
       && form.lastElementChild.classList.contains('item-remove')
+      && !form.querySelector('input[type="checkbox"]')
       && !form.querySelector('button[type="submit"]')
       && boxes.every((box) => box.top < boxes[0].bottom && box.bottom > boxes[0].top)
       && boxes.every((box, index) => !index || boxes[index - 1].right <= box.left)
@@ -457,12 +458,16 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   await waitFor(() => page.evaluate(`document.querySelector('#items-message').dataset.messageKey === 'error_generic'`), 'failed blur save');
   assert.equal(await page.evaluate(`document.querySelector('#products-list li input[name="unit"]').value`), 'litres');
   assert.equal(fake.api.list.items[0].unit, 'bottles');
-  await page.evaluate(`document.querySelector('#products-list li input[type="checkbox"]').click()`);
+  await page.evaluate(`document.querySelector('#close-items').click(); document.querySelector('#open-shopping').click()`);
+  assert.equal(await page.evaluate(`document.querySelectorAll('#shopping-products input[type="checkbox"]').length`), 1);
+  await page.evaluate(`document.querySelector('#shopping-products li input[type="checkbox"]').click()`);
   await waitFor(() => fake.api.list.items[0].bought, 'checkbox after failed edit');
-  await waitFor(() => page.evaluate(`document.querySelector('#items-message').dataset.messageKey === 'unsavedChanges'`), 'unsaved warning after another change');
-  await page.evaluate(`document.querySelector('#products-list li input[type="checkbox"]').click()`);
+  await waitFor(() => page.evaluate(`document.querySelector('#shopping-message').dataset.messageKey === 'unsavedChanges'`), 'unsaved warning after another change');
+  await page.evaluate(`document.querySelector('#shopping-products li input[type="checkbox"]').click()`);
   await waitFor(() => !fake.api.list.items[0].bought, 'checkbox reset after failed edit');
   await waitFor(() => page.evaluate(`document.querySelector('#items-view').getAttribute('aria-busy') === 'false'`), 'checkbox reset after failure');
+  await page.evaluate(`document.querySelector('#close-shopping').click(); document.querySelector('#manage-items').click()`);
+  assert.equal(await page.evaluate(`document.querySelector('#products-list li input[name="unit"]').value`), 'litres');
   await page.evaluate(`(() => {
     const unit = document.querySelector('#products-list li input[name="unit"]');
     unit.focus();
@@ -475,17 +480,19 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   await page.evaluate(`(() => {
     const row = document.querySelector('#products-list li');
     const quantity = row.querySelector('input[name="quantity"]');
-    const checkbox = row.querySelector('input[type="checkbox"]');
     quantity.focus();
     quantity.value = '5';
-    checkbox.focus();
-    checkbox.click();
+    quantity.blur();
+    document.querySelector('#close-items').click();
+    document.querySelector('#open-shopping').click();
+    document.querySelector('#shopping-products li input[type="checkbox"]').click();
   })()`);
   await waitFor(() => fake.api.list.items[0].quantity === 5 && fake.api.list.items[0].bought, 'blur save followed by checkbox change');
   await waitFor(() => page.evaluate(`document.querySelector('#items-view').getAttribute('aria-busy') === 'false'`), 'checkbox completion');
-  await page.evaluate(`document.querySelector('#products-list li input[type="checkbox"]').click()`);
+  await page.evaluate(`document.querySelector('#shopping-products li input[type="checkbox"]').click()`);
   await waitFor(() => !fake.api.list.items[0].bought, 'checkbox reset');
   await waitFor(() => page.evaluate(`document.querySelector('#items-view').getAttribute('aria-busy') === 'false'`), 'checkbox reset completion');
+  await page.evaluate(`document.querySelector('#close-shopping').click(); document.querySelector('#manage-items').click()`);
 
   const editCount = fake.api.mutations.length;
   await page.evaluate(`(() => {
