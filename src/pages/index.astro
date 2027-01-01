@@ -717,6 +717,7 @@ const translations = {
           const button = document.createElement('button');
           button.type = 'button';
           button.className = 'secondary-button';
+          button.dataset.listId = list.id;
           button.textContent = list.name;
           button.setAttribute('aria-pressed', String(selectedList?.id === list.id));
           button.addEventListener('click', () => {
@@ -1135,9 +1136,13 @@ const translations = {
         }
       });
       function closeList() {
+        const listId = selectedList?.id;
+        document.querySelector('#selected-list-name').blur();
         document.querySelector('#selected-list').close();
         selectedList = null;
         renderLists();
+        Array.from(document.querySelectorAll('#list-directory [data-list-id]'))
+          .find((button) => button.dataset.listId === listId)?.focus();
       }
       document.querySelector('#close-list').addEventListener('click', closeList);
       document.querySelector('#selected-list').addEventListener('cancel', (event) => {

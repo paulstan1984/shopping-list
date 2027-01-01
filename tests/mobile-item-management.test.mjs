@@ -370,6 +370,13 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   assert.equal(await page.evaluate(`document.querySelector('#selected-list').open`), true);
   assert.equal(await page.evaluate(`document.querySelectorAll('#selected-list .list-actions button').length`), 3);
   assert.equal(await page.evaluate(`document.querySelector('#rename-list-form button')`), null);
+  await page.evaluate(`document.querySelector('#selected-list-name').focus(); document.querySelector('#selected-list-name').value = 'Escape rename'`);
+  await page.command('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await page.command('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await waitFor(() => fake.api.list.name === 'Escape rename', 'rename saved on Escape');
+  await waitFor(() => page.evaluate(`!document.querySelector('#selected-list').open && document.activeElement.dataset.listId === 'test-list'`), 'focus returned to list chip');
+  await page.evaluate(`document.activeElement.click()`);
+  await waitFor(() => page.evaluate(`!document.querySelector('#selected-list-name').disabled`), 'rename completed');
   await page.evaluate(`document.querySelector('#selected-list-name').focus(); document.querySelector('#selected-list-name').value = 'Renamed'; document.querySelector('#selected-list-name').blur()`);
   await waitFor(() => fake.api.list.name === 'Renamed', 'list renamed on blur');
   await waitFor(() => page.evaluate(`!document.querySelector('#selected-list-name').disabled`), 'rename completed');
