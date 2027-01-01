@@ -122,6 +122,8 @@ function makeFakeApi() {
       deleted: false,
     },
     nextItemId: 0,
+    extraLists: [],
+    accounts: [{ id: 'existing', username: 'Existing', role: 'subuser' }],
     failNextMutation: null,
     failMutationNumber: 0,
     conflictNextMutation: false,
@@ -154,17 +156,19 @@ function makeFakeApi() {
     } else if (url.pathname === '/api/auth/session' && method === 'DELETE') {
       payload = { ok: true };
     } else if (url.pathname === '/api/users') {
-      payload = { users: [] };
+      if (method === 'POST') api.accounts.push({ id: 'new-user', username: body.username, role: 'subuser' });
+      payload = { users: structuredClone(api.accounts) };
     } else if (url.pathname === '/api/lists' && method === 'GET') {
-      payload = structuredClone({ lists: [api.list, api.otherList] });
+      payload = structuredClone({ lists: [api.list, api.otherList, ...api.extraLists] });
       if (api.delayNextListRequest) {
         const milliseconds = api.delayNextListRequest;
         api.delayNextListRequest = 0;
         await delay(milliseconds);
       }
     } else if (url.pathname === '/api/lists' && method === 'POST') {
-      status = 400;
-      payload = { error: 'invalid_request' };
+      const list = { id: 'new-list', householdId: 'test-household', name: body.name, revision: 0, items: [], deleted: false };
+      api.extraLists.push(list);
+      payload = { list };
     } else if (url.pathname === `/api/lists/${api.list.id}` && method === 'POST') {
       api.mutations.push(body.change);
       if (api.delayNextMutation) {
@@ -190,7 +194,9 @@ function makeFakeApi() {
         payload = { error: 'conflict', list: api.list };
       } else {
         const change = body.change;
-        if (change.type === 'add') {
+        if (change.type === 'rename') {
+          api.list = { ...api.list, name: change.name.trim() };
+        } else if (change.type === 'add') {
           api.list = {
             ...api.list,
             items: [...api.list.items, {
@@ -346,7 +352,37 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   assert.equal(await page.evaluate(`document.querySelector('#header-username').textContent`), 'Tester');
   assert.equal(await page.evaluate(`document.querySelector('#header-user').hidden`), false);
   assert.match(await page.evaluate(`document.querySelector('#header-user').textContent`), /Autentificat ca/);
+  assert.deepEqual(await page.evaluate(`Array.from(document.querySelectorAll('#list-directory button'), button => button.textContent)`), ['Weekly', 'Other', '+']);
+  await page.evaluate(`document.querySelector('#list-directory .add-button').click()`);
+  assert.equal(await page.evaluate(`document.querySelector('#create-list-dialog').open`), true);
+  await page.evaluate(`document.querySelector('#new-list-name').value = 'New list'; document.querySelector('#create-list-form').requestSubmit()`);
+  await waitFor(() => page.evaluate(`document.querySelector('#selected-list').open && document.querySelector('#selected-list-name').value === 'New list'`), 'new list details');
+  assert.equal(await page.evaluate(`document.querySelector('#create-list-dialog').open`), false);
+  await page.evaluate(`document.querySelector('#close-list').click()`);
+  await waitFor(() => page.evaluate(`document.querySelector('#accounts-list li')?.textContent.includes('Existing')`), 'accounts');
+  assert.equal(await page.evaluate(`document.querySelector('#accounts-list').nextElementSibling.id`), 'open-create-account');
+  await page.evaluate(`document.querySelector('#open-create-account').click()`);
+  assert.equal(await page.evaluate(`document.querySelector('#create-account-card').open`), true);
+  await page.evaluate(`document.querySelector('#new-username').value = 'newuser'; document.querySelector('#new-password').value = 'long-password-123'; document.querySelector('#create-account-form').requestSubmit()`);
+  await waitFor(() => page.evaluate(`document.querySelector('#accounts-list').textContent.includes('newuser')`), 'new account');
+  assert.equal(await page.evaluate(`document.querySelector('#create-account-card').open`), false);
   await page.evaluate(`document.querySelector('#list-directory button').click()`);
+  assert.equal(await page.evaluate(`document.querySelector('#selected-list').open`), true);
+  assert.equal(await page.evaluate(`document.querySelectorAll('#selected-list .list-actions button').length`), 3);
+  assert.equal(await page.evaluate(`document.querySelector('#rename-list-form button')`), null);
+  await page.evaluate(`document.querySelector('#selected-list-name').focus(); document.querySelector('#selected-list-name').value = 'Escape rename'`);
+  await page.command('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await page.command('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await waitFor(() => fake.api.list.name === 'Escape rename', 'rename saved on Escape');
+  await waitFor(() => page.evaluate(`!document.querySelector('#selected-list').open && document.activeElement.dataset.listId === 'test-list'`), 'focus returned to list chip');
+  await page.evaluate(`document.activeElement.click()`);
+  await waitFor(() => page.evaluate(`!document.querySelector('#selected-list-name').disabled`), 'rename completed');
+  await page.evaluate(`document.querySelector('#selected-list-name').focus(); document.querySelector('#selected-list-name').value = 'Renamed'; document.querySelector('#selected-list-name').blur()`);
+  await waitFor(() => fake.api.list.name === 'Renamed', 'list renamed on blur');
+  await waitFor(() => page.evaluate(`!document.querySelector('#selected-list-name').disabled`), 'rename completed');
+  await page.evaluate(`document.querySelector('#selected-list-name').focus(); document.querySelector('#selected-list-name').value = 'Weekly'; document.querySelector('#selected-list-name').blur()`);
+  await waitFor(() => fake.api.list.name === 'Weekly', 'list name restored');
+  await waitFor(() => page.evaluate(`!document.querySelector('#selected-list-name').disabled`), 'rename completed');
   await page.evaluate(`document.querySelector('#manage-items').click()`);
   await waitFor(
     () => page.evaluate(`!document.querySelector('#items-view').hidden`),
@@ -358,6 +394,11 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   await page.command('Emulation.setDeviceMetricsOverride', {
     width: 320, height: 640, deviceScaleFactor: 1, mobile: true,
   });
+  assert.equal(await page.evaluate(`document.querySelector('#selected-list').open`), false);
+  assert.equal(await page.evaluate(`document.querySelector('#products-list').nextElementSibling.id`), 'open-add-product');
+  assert.equal(await page.evaluate(`document.querySelector('#open-add-product').nextElementSibling.nextElementSibling.querySelector('h2').id`), 'voice-title');
+  await page.evaluate(`document.querySelector('#open-add-product').click()`);
+  assert.equal(await page.evaluate(`document.querySelector('#add-product-dialog').open`), true);
   assert.equal(await page.evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`), true);
   assert.equal(await page.evaluate(`(() => {
     const name = document.querySelector('#product-name').getBoundingClientRect();
@@ -380,6 +421,7 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
       () => page.evaluate(`document.querySelector('#products-list li input[name="name"]')?.value === 'Oat milk'`),
       'added item',
     );
+    assert.equal(await page.evaluate(`document.querySelector('#add-product-dialog').open`), false);
   } catch (error) {
     const details = await page.evaluate(`({
       message: document.querySelector('#items-message')?.textContent,
@@ -440,6 +482,7 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
     width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
   });
 
+  const revisionBeforeEdits = fake.api.list.revision;
   fake.api.delayNextMutation = 300;
   const blurEvents = await page.evaluate(`(() => {
     const form = document.querySelector('#products-list li form');
@@ -459,7 +502,7 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   assert.deepEqual(blurEvents, ['name', 'quantity', 'unit']);
   try {
     await waitFor(
-      () => fake.api.list.revision === 4 && page.evaluate(`document.querySelector('#items-view').getAttribute('aria-busy') === 'false'`),
+      () => fake.api.list.revision === revisionBeforeEdits + 3 && page.evaluate(`document.querySelector('#items-view').getAttribute('aria-busy') === 'false'`),
       'queued blur saves',
     );
   } catch (error) {
@@ -658,7 +701,7 @@ test('dedicated mobile item screen supports CRUD, conflict recovery, navigation,
   await waitFor(() => page.evaluate(`document.documentElement.lang === 'en'`), 'English locale');
   assert.match(await page.evaluate(`document.querySelector('#header-user').textContent`), /Signed in as/);
   assert.equal(await page.evaluate(`document.querySelector('#header-username').textContent`), 'Tester');
-  assert.equal(await page.evaluate(`document.querySelector('#manage-items').textContent.trim()`), 'Manage items');
+  assert.equal(await page.evaluate(`document.querySelector('#manage-items').textContent.trim()`), 'Products');
   await page.evaluate(`document.querySelector('#manage-items').click()`);
   await waitFor(() => page.evaluate(`!document.querySelector('#items-view').hidden`), 'reopened item screen');
   assert.equal(await page.evaluate(`document.querySelector('#close-items').textContent.trim()`), 'Back to list');

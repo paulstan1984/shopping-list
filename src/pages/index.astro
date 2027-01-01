@@ -75,6 +75,7 @@ const translations = {
     listSaved: 'Salvat.',
     unsavedChanges: 'Modificări nesalvate. Ieși din câmp pentru a încerca din nou.',
     shoppingMode: 'Mod cumpărături', backToList: 'Înapoi la listă',
+    close: 'Închide', addAccount: 'Adaugă utilizator',
     error_conflict: 'Lista s-a schimbat. Se actualizează automat; încearcă din nou.',
     error_not_found: 'Lista nu mai este disponibilă.',
   },
@@ -153,6 +154,7 @@ const translations = {
     listSaved: 'Saved.',
     unsavedChanges: 'Unsaved changes. Leave a field to retry.',
     shoppingMode: 'Shopping mode', backToList: 'Back to list',
+    close: 'Close', addAccount: 'Add user',
     error_conflict: 'The list has changed. It will refresh automatically; please try again.',
     error_not_found: 'This list is no longer available.',
   },
@@ -234,28 +236,33 @@ const translations = {
 
         <section class="form-card shopping-lists" id="shopping-lists" hidden aria-labelledby="lists-title">
           <h2 id="lists-title" data-copy="lists">{translations.ro.lists}</h2>
-          <form id="create-list-form">
-            <label for="new-list-name" data-copy="listName">{translations.ro.listName}</label>
-            <input id="new-list-name" name="name" maxlength="120" required />
-            <button class="primary-button" type="submit" data-copy="createList">{translations.ro.createList}</button>
-          </form>
           <p class="empty-state" id="lists-empty" data-copy="noLists">{translations.ro.noLists}</p>
           <div id="list-directory" aria-label={translations.ro.lists}></div>
           <p class="empty-state" id="choose-list" hidden data-copy="chooseList">{translations.ro.chooseList}</p>
           <p class="message" id="list-message" role="status" aria-live="polite"></p>
-          <section id="selected-list" hidden aria-label={translations.ro.products}>
+          <dialog id="create-list-dialog" class="modal" aria-labelledby="create-list-title">
+            <button class="secondary-button close-modal" type="button" data-close-dialog="create-list-dialog" data-copy="close">{translations.ro.close}</button>
+            <h2 id="create-list-title" data-copy="createList">{translations.ro.createList}</h2>
+            <form id="create-list-form">
+              <label for="new-list-name" data-copy="listName">{translations.ro.listName}</label>
+              <input id="new-list-name" name="name" maxlength="120" required />
+              <button class="primary-button" type="submit" data-copy="createList">{translations.ro.createList}</button>
+            </form>
+            <p class="message" id="create-list-message" role="status" aria-live="polite"></p>
+          </dialog>
+          <dialog id="selected-list" class="modal list-modal" aria-label={translations.ro.listName}>
+            <button class="secondary-button close-modal" id="close-list" type="button" data-copy="close">{translations.ro.close}</button>
             <form id="rename-list-form">
               <label for="selected-list-name" data-copy="listName">{translations.ro.listName}</label>
               <input id="selected-list-name" name="name" maxlength="120" required />
-              <button class="secondary-button" type="submit" data-copy="renameList">{translations.ro.renameList}</button>
             </form>
+            <p class="message" id="detail-message" role="status" aria-live="polite"></p>
             <div class="list-actions">
               <button class="secondary-button" id="open-shopping" type="button" data-copy="shoppingMode">{translations.ro.shoppingMode}</button>
+              <button class="secondary-button" id="manage-items" type="button" data-copy="products">{translations.ro.products}</button>
               <button class="secondary-button" id="delete-list" type="button" data-copy="deleteList">{translations.ro.deleteList}</button>
             </div>
-            <h2 data-copy="products">{translations.ro.products}</h2>
-            <button class="primary-button manage-items-button" id="manage-items" type="button" data-copy="manageItems">{translations.ro.manageItems}</button>
-          </section>
+          </dialog>
         </section>
 
         <article class="form-card admin-credentials" id="admin-credentials-card" hidden>
@@ -274,8 +281,9 @@ const translations = {
         </article>
 
         <section class="account-grid">
-          <article class="form-card" id="create-account-card" hidden>
-            <h2 data-copy="createAccountTitle">{translations.ro.createAccountTitle}</h2>
+          <dialog class="modal" id="create-account-card" aria-labelledby="create-account-title">
+            <button class="secondary-button close-modal" type="button" data-close-dialog="create-account-card" data-copy="close">{translations.ro.close}</button>
+            <h2 id="create-account-title" data-copy="createAccountTitle">{translations.ro.createAccountTitle}</h2>
             <p class="muted" data-copy="createAccountIntro">{translations.ro.createAccountIntro}</p>
             <form id="create-account-form">
               <label for="new-username" data-copy="username">{translations.ro.username}</label>
@@ -288,13 +296,15 @@ const translations = {
                 {translations.ro.createSubuser}
               </button>
             </form>
-            <p class="message" id="account-message" role="status" aria-live="polite"></p>
-          </article>
+            <p class="message" id="create-account-message" role="status" aria-live="polite"></p>
+          </dialog>
 
           <article class="form-card account-list" id="accounts-card" hidden>
             <h2 data-copy="accounts">{translations.ro.accounts}</h2>
             <p class="empty-state" id="accounts-empty" data-copy="emptyAccounts">{translations.ro.emptyAccounts}</p>
             <ul id="accounts-list" aria-live="polite"></ul>
+            <button class="secondary-button add-button" id="open-create-account" type="button" aria-label={translations.ro.addAccount} data-label="addAccount">+</button>
+            <p class="message" id="account-message" role="status" aria-live="polite"></p>
           </article>
         </section>
       </section>
@@ -319,7 +329,12 @@ const translations = {
           <button class="secondary-button items-logout" id="items-logout" type="button" data-copy="logout">{translations.ro.logout}</button>
         </div>
         <p class="message" id="items-message" role="status" aria-live="polite"></p>
-        <section class="items-editor" aria-labelledby="add-item-title">
+        <label class="filter-label"><input id="unbought-only" type="checkbox" /> <span data-copy="unboughtOnly">{translations.ro.unboughtOnly}</span></label>
+        <p class="empty-state" id="products-empty" data-copy="noProducts">{translations.ro.noProducts}</p>
+        <ul id="products-list"></ul>
+        <button class="secondary-button add-button" id="open-add-product" type="button" aria-label={translations.ro.addProduct} data-label="addProduct">+</button>
+        <dialog class="modal" id="add-product-dialog" aria-labelledby="add-item-title">
+          <button class="secondary-button close-modal" type="button" data-close-dialog="add-product-dialog" data-copy="close">{translations.ro.close}</button>
           <h2 id="add-item-title" data-copy="addProduct">{translations.ro.addProduct}</h2>
           <form id="add-product-form">
             <div class="item-field item-name-field">
@@ -336,7 +351,8 @@ const translations = {
             </div>
             <button class="primary-button" type="submit" data-copy="addProduct">{translations.ro.addProduct}</button>
           </form>
-        </section>
+          <p class="message" id="add-product-message" role="status" aria-live="polite"></p>
+        </dialog>
         <section class="items-editor" aria-labelledby="voice-title">
           <h2 id="voice-title" data-copy="voiceTitle">{translations.ro.voiceTitle}</h2>
           <p data-copy="voiceIntro">{translations.ro.voiceIntro}</p>
@@ -347,9 +363,6 @@ const translations = {
           <textarea id="voice-transcript" rows="3"></textarea>
           <button class="primary-button" id="voice-add" type="button" data-copy="voiceAdd">{translations.ro.voiceAdd}</button>
         </section>
-        <label class="filter-label"><input id="unbought-only" type="checkbox" /> <span data-copy="unboughtOnly">{translations.ro.unboughtOnly}</span></label>
-        <p class="empty-state" id="products-empty" data-copy="noProducts">{translations.ro.noProducts}</p>
-        <ul id="products-list"></ul>
       </section>
 
     </main>
@@ -402,12 +415,15 @@ const translations = {
         element.dataset.messageKey = message;
         element.textContent = copy()[message] || message;
         if (element.id === 'list-message') {
-          const shoppingMessage = document.querySelector('#shopping-message');
-          const itemsMessage = document.querySelector('#items-message');
-          shoppingMessage.dataset.messageKey = message;
-          shoppingMessage.textContent = element.textContent;
-          itemsMessage.dataset.messageKey = message;
-          itemsMessage.textContent = element.textContent;
+          ['shopping-message', 'items-message', 'create-list-message', 'detail-message', 'add-product-message'].forEach((id) => {
+            const target = document.getElementById(id);
+            target.dataset.messageKey = message;
+            target.textContent = element.textContent;
+          });
+        } else if (element.id === 'account-message') {
+          const target = document.querySelector('#create-account-message');
+          target.dataset.messageKey = message;
+          target.textContent = element.textContent;
         }
       }
 
@@ -436,6 +452,9 @@ const translations = {
           const key = element.getAttribute('data-copy');
           element.textContent = text[key];
         });
+        document.querySelectorAll('[data-label]').forEach((element) => {
+          element.setAttribute('aria-label', text[element.dataset.label]);
+        });
         switcher.setAttribute('aria-label', text.languageLabel);
         document.querySelector('.brand').setAttribute('aria-label', text.brand);
         document.querySelectorAll('.role-pill').forEach((element) => {
@@ -447,7 +466,7 @@ const translations = {
         document.querySelectorAll('[data-disable-account]').forEach((element) => {
           element.textContent = text.disableAccount;
         });
-        [authMessage, accountMessage, document.querySelector('#list-message'), document.querySelector('#shopping-message'), document.querySelector('#items-message'), document.querySelector('#voice-message')].forEach((element) => {
+        [authMessage, accountMessage, ...document.querySelectorAll('#create-account-message, #list-message, #shopping-message, #items-message, #create-list-message, #detail-message, #add-product-message, #voice-message')].forEach((element) => {
           element.textContent = text[element.dataset.messageKey] || element.dataset.messageKey || '';
         });
         if (currentUser) {
@@ -498,7 +517,6 @@ const translations = {
         const canManageAccounts = user.role === 'admin' || user.role === 'primary';
         document.querySelector('#admin-credentials-card').hidden = user.role !== 'admin';
         document.querySelector('#credentials-username').value = user.username;
-        document.querySelector('#create-account-card').hidden = !canManageAccounts;
         document.querySelector('#accounts-card').hidden = !canManageAccounts;
         if (canManageAccounts) loadAccounts();
         document.querySelector('#shopping-lists').hidden = user.role === 'admin';
@@ -699,20 +717,32 @@ const translations = {
           const button = document.createElement('button');
           button.type = 'button';
           button.className = 'secondary-button';
+          button.dataset.listId = list.id;
           button.textContent = list.name;
           button.setAttribute('aria-pressed', String(selectedList?.id === list.id));
           button.addEventListener('click', () => {
             selectedList = list;
             setMessage(listMessage);
             renderLists();
+            if (!document.querySelector('#selected-list').open) document.querySelector('#selected-list').showModal();
           });
           directory.append(button);
         }
+        const addButton = document.createElement('button');
+        addButton.type = 'button';
+        addButton.className = 'secondary-button add-button';
+        addButton.textContent = '+';
+        addButton.setAttribute('aria-label', copy().createList);
+        addButton.addEventListener('click', () => {
+          setMessage(listMessage);
+          document.querySelector('#create-list-dialog').showModal();
+        });
+        directory.append(addButton);
         const panel = document.querySelector('#selected-list');
-        panel.hidden = !selectedList;
-        panel.setAttribute('aria-label', copy().products);
+        panel.setAttribute('aria-label', copy().listName);
         document.querySelector('#items-title').textContent = selectedList?.name || '';
         if (!selectedList) {
+          if (panel.open) panel.close();
           if (itemManagementMode) setItemManagement(false, false);
           if (shoppingMode) setShoppingMode(false);
           document.querySelector('#products-list').replaceChildren();
@@ -826,6 +856,7 @@ const translations = {
       function setItemManagement(enabled, moveFocus = true) {
         itemManagementMode = Boolean(enabled && selectedList);
         if (!itemManagementMode) {
+          if (document.querySelector('#add-product-dialog').open) document.querySelector('#add-product-dialog').close();
           if (recognition) {
             const active = recognition;
             recognition = null;
@@ -839,11 +870,13 @@ const translations = {
         dashboardView.hidden = itemManagementMode;
         document.querySelector('.topbar').hidden = false;
         if (itemManagementMode) {
+          if (document.querySelector('#selected-list').open) document.querySelector('#selected-list').close();
           document.querySelector('#items-title').textContent = selectedList.name;
           setItemControlsDisabled(listControlsLocked);
           if (!SpeechRecognition) setMessage(voiceMessage, 'voiceUnsupported');
           if (moveFocus) document.querySelector('#items-title').focus();
         } else if (moveFocus && selectedList) {
+          if (!document.querySelector('#selected-list').open) document.querySelector('#selected-list').showModal();
           document.querySelector('#manage-items').focus();
         }
       }
@@ -886,10 +919,12 @@ const translations = {
 
       function setShoppingMode(enabled) {
         shoppingMode = enabled;
+        if (enabled && document.querySelector('#selected-list').open) document.querySelector('#selected-list').close();
         document.querySelector('#shopping-view').hidden = !enabled;
         document.querySelector('.topbar').hidden = enabled;
         dashboardView.hidden = enabled;
         if (enabled) renderShopping();
+        else if (selectedList && !document.querySelector('#selected-list').open) document.querySelector('#selected-list').showModal();
       }
 
       function parseQuantity(value, language = locale) {
@@ -1075,7 +1110,9 @@ const translations = {
           lists.push(result.list);
           selectedList = result.list;
           form.reset();
+          document.querySelector('#create-list-dialog').close();
           renderLists();
+          document.querySelector('#selected-list').showModal();
           setMessage(listMessage, 'listSaved');
         } catch (error) {
           if (session === listSession) setMessage(listMessage, errorMessage(error.message));
@@ -1086,7 +1123,42 @@ const translations = {
       });
       document.querySelector('#rename-list-form').addEventListener('submit', (event) => {
         event.preventDefault();
-        mutate({ type: 'rename', name: new FormData(event.currentTarget).get('name') });
+        document.querySelector('#selected-list-name').blur();
+      });
+      document.querySelector('#selected-list-name').addEventListener('blur', (event) => {
+        if (!selectedList || refreshingLists) return;
+        const name = event.currentTarget.value.trim();
+        if (!name) {
+          event.currentTarget.value = selectedList.name;
+          setMessage(listMessage, 'error_invalid_request');
+        } else if (name !== selectedList.name) {
+          mutate({ type: 'rename', name });
+        }
+      });
+      function closeList() {
+        const listId = selectedList?.id;
+        document.querySelector('#selected-list-name').blur();
+        document.querySelector('#selected-list').close();
+        selectedList = null;
+        renderLists();
+        Array.from(document.querySelectorAll('#list-directory [data-list-id]'))
+          .find((button) => button.dataset.listId === listId)?.focus();
+      }
+      document.querySelector('#close-list').addEventListener('click', closeList);
+      document.querySelector('#selected-list').addEventListener('cancel', (event) => {
+        event.preventDefault();
+        closeList();
+      });
+      document.querySelectorAll('[data-close-dialog]').forEach((button) => {
+        button.addEventListener('click', () => document.getElementById(button.dataset.closeDialog).close());
+      });
+      document.querySelector('#open-create-account').addEventListener('click', () => {
+        setMessage(accountMessage);
+        document.querySelector('#create-account-card').showModal();
+      });
+      document.querySelector('#open-add-product').addEventListener('click', () => {
+        setMessage(listMessage);
+        document.querySelector('#add-product-dialog').showModal();
       });
       document.querySelector('#delete-list').addEventListener('click', () => {
         if (confirm(copy().confirmDelete)) mutate({ type: 'deleteList' });
@@ -1237,6 +1309,7 @@ const translations = {
         if (await mutate({ type: 'add', name: values.name, quantity: parseQuantity(values.quantity), unit: values.unit })) {
           addProductDrafts.delete(listId);
           if (addProductListId === listId) form.reset();
+          if (document.querySelector('#add-product-dialog').open) document.querySelector('#add-product-dialog').close();
         }
       });
       document.querySelector('#login-form').addEventListener('submit', async (event) => {
@@ -1272,6 +1345,7 @@ const translations = {
         try {
           await postForm('/api/users', form, { 'X-CSRF-Token': csrfToken });
           form.reset();
+          document.querySelector('#create-account-card').close();
           setMessage(accountMessage, 'saved');
           await loadAccounts();
         } catch (error) {
@@ -1390,9 +1464,45 @@ const translations = {
 
 <style>
   .items-view {
-    width: min(100%, 52rem);
-    margin: clamp(1rem, 4vw, 2rem) auto;
-    padding: clamp(1rem, 4vw, 2rem);
+    width: 100%;
+    margin: .5rem auto;
+    padding: clamp(.6rem, 2vw, 1rem);
+  }
+
+  .modal {
+    width: min(calc(100% - 1rem), 32rem);
+    max-height: calc(100% - 1rem);
+    padding: 1rem;
+    border: 1px solid #dce5dd;
+    border-radius: 1rem;
+    background: #fff;
+    color: inherit;
+    overflow: auto;
+  }
+
+  .modal::backdrop {
+    background: #18372b99;
+  }
+
+  .list-modal {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    border: 0;
+    border-radius: 0;
+  }
+
+  .close-modal {
+    margin-bottom: 1rem;
+  }
+
+  .add-button {
+    min-width: 2.9rem;
+    font-size: 1.5rem;
+    line-height: 1;
   }
 
   .items-heading {
@@ -1550,10 +1660,6 @@ const translations = {
     margin: .75rem 0;
   }
 
-  #selected-list {
-    margin-top: 1.5rem;
-  }
-
   .filter-label {
     display: flex;
     align-items: center;
@@ -1602,7 +1708,7 @@ const translations = {
   }
 
   .shell {
-    width: min(100% - 2rem, 68rem);
+    width: min(100% - 1rem, 80rem);
     margin: 0 auto;
     padding-top: env(safe-area-inset-top);
   }
@@ -1728,7 +1834,7 @@ const translations = {
   }
 
   .form-card {
-    padding: clamp(1.2rem, 5vw, 1.75rem);
+    padding: clamp(.75rem, 2vw, 1.25rem);
     border: 1px solid #e0e6de;
     border-radius: 1rem;
     background: #fff;
@@ -1940,15 +2046,6 @@ const translations = {
     outline-offset: 3px;
   }
 
-  #selected-list {
-    padding-top: 1.5rem;
-    border-top: 1px solid #dce5dd;
-  }
-
-  #selected-list > h2 {
-    margin-top: 2rem;
-  }
-
   #delete-list {
     color: #a23c31;
   }
@@ -2139,8 +2236,5 @@ const translations = {
       align-items: center;
     }
 
-    .account-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
   }
 </style>
